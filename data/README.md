@@ -7,6 +7,22 @@ share a statement; agree the layout first and write it in `data/SCHEMA.md`.
 make data SEED=42 OUT=data/out      # python data/generate.py --seed 42 --out data/out
 ```
 
+For a new dataset that does not read the supplied reference ZIP or PDF, run:
+
+```powershell
+python data/generate.py --seed 43 --out data/seed1_independent_43/seed1
+python -m research.eval --data-dir data/seed1_independent_43/seed1
+```
+
+`generate.py` creates the CSVs, agreement documents, graph, metadata and answer
+key from the seed. It plants invalid or partial findings in 30% of deductions.
+It also plants review cases for mixed and impossible dates, unknown stores in
+agreements, missing terms, reversed dates, and an amendment with no amended date.
+`quality_cases.json` identifies those records. The runner reads the `seed1/`
+directory directly; packaging it as a ZIP is optional and separate.
+`seed1_pipeline.py` is a separate adapter for the original reference `seed1.zip`.
+It needs that ZIP because it modifies its rows; it is not the independent generator.
+
 ## The data dir
 
 ```
@@ -20,6 +36,25 @@ DATA_DIR/_key/answer_key.json    the truth; systems never read it, only eval doe
 CSV files: UTF-8, header row, comma separated. Dates `YYYY-MM-DD`; weeks as the
 Monday's date; months `YYYY-MM`; lists inside a cell separated by `|`; an empty
 cell is null.
+
+### Normal input and the clean layer
+
+Set `DATA_DIR` to the normal `seed1/` folder, for example
+`data/seed1_result/seed1`. The runner's `raw.*` schema is only its in-memory
+ingestion stage for that directory; it does not read the separate `seed1_raw/`
+folder. `load_sources` normalizes the normal CSVs into `clean.*` and writes
+row-level problems to `clean.quality_issues`. The agreement step parses prose,
+tables and numbered amendments into `clean.agreements`, including the source
+file for each effective term. The separate `check_data_quality` block reads the
+clean tables and agreement documents, audits required fields, dates, numbers,
+booleans and references, and combines issues in `clean.quality_issues`. The run
+log shows a count and one record example for each issue type. Matching, proof,
+graph and KPI blocks then use the clean tables. An unparseable deduction is
+retained and routed to the analyst, so it cannot stop the other findings.
+
+Verify the integration with
+`python -m research.eval --data-dir data/seed1_result/seed1`. The key is read
+only by the evaluator, after the runtime has produced its results.
 
 ## The answer key
 

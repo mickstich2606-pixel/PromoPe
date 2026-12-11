@@ -13,6 +13,12 @@ _ID_FLEX = re.compile(r"(?<![A-Z0-9])A[\s-]?(\d{3})(?!\d)", re.IGNORECASE)
 _PROMO_FLEX = re.compile(r"(?<![A-Z0-9])PC[\s-]?(\d{4})(?!\d)", re.IGNORECASE)
 _ID_LITERAL = re.compile(r"(?<![A-Z0-9])A(\d{3})(?!\d)")
 _PROMO_LITERAL = re.compile(r"(?<![A-Z0-9])PC-(\d{4})(?!\d)")
+_PROMO_NV_FLEX = re.compile(
+    r"(?<![A-Z0-9])NV[\s-]*R(\d{3})[\s-]*(\d{2})[\s-]*(\d{4})(?!\d)", re.IGNORECASE
+)
+_PROMO_NV_LITERAL = re.compile(
+    r"(?<![A-Z0-9])NV-R(\d{3})-(\d{2})-(\d{4})(?!\d)", re.IGNORECASE
+)
 
 
 def _canon_id(digits: str) -> str:
@@ -35,6 +41,15 @@ def extract_codes(text: str, *, flex: bool) -> tuple[list[str], list[str]]:
         found.append((match.start(), "id", _canon_id(match.group(1))))
     for match in promo_re.finditer(text):
         found.append((match.start(), "promo", _canon_promo(match.group(1))))
+    nv_pattern = _PROMO_NV_FLEX if flex else _PROMO_NV_LITERAL
+    for match in nv_pattern.finditer(text):
+        found.append(
+            (
+                match.start(),
+                "promo",
+                f"NV-R{match.group(1)}-{match.group(2)}-{match.group(3)}",
+            )
+        )
     found.sort(key=lambda item: item[0])
     ids: list[str] = []
     promos: list[str] = []
@@ -94,7 +109,7 @@ def match_one(
     by_id = {agreement.agreement_id: agreement for agreement in agreements}
     by_promo: dict[str, AgreementView] = {}
     for agreement in agreements:
-        by_promo[agreement.promo_code] = agreement
+        by_promo[agreement.promo_code.upper()] = agreement
 
     if named_ids or named_promos:
         resolved: list[AgreementView] = []

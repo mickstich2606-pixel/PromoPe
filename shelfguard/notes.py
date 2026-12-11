@@ -24,6 +24,22 @@ DISPLAY_ABSENT = (
     "was not set up",
     "wasn't set up",
     "wasnt set up",
+    "display not put",
+    "display illa",
+    "display innum vekkavillai",
+    "innum display podala",
+    "display yet to do",
+    "endcap they giving other company",
+    "end cap vera brand ku kuduthutanga",
+    "end-cap area empty",
+    "no nutrivale fixture",
+    "nutrivale stand illa",
+    "promo unit still packed",
+    "unit box la ye irukku",
+    "unit they keep inside godown",
+    "rival brand stack",
+    "munnadi vera company stack than",
+    "ஸ்டாண்ட் கிடங்கில் உள்ளது",
 )
 
 PRICE_ABSENT = (
@@ -37,11 +53,20 @@ PRICE_ABSENT = (
     "price was not cut",
     "was not discounted",
     "not discounted",
+    "price not reduced",
+    "normal price only",
+    "full price charged",
+    "customers charged without discount",
+    "offer price illa",
+    "discount illa",
+    "price tags old",
+    "price tag pazhaya",
+    "price some places old",
 )
 
 
 def _has_any(text: str, phrases: tuple[str, ...]) -> bool:
-    lowered = text.lower()
+    lowered = re.sub(r"\s+", " ", text.casefold())
     return any(phrase in lowered for phrase in phrases)
 
 

@@ -58,13 +58,21 @@ class BuildKpis(Block[BuildKpisInput, BuildKpisOutput]):
             )
         ]
         totals: dict[str, int] = {}
+        sales_table = (
+            "clean.sales_weekly"
+            if "clean.sales_weekly" in ctx.store.tables()
+            else "raw.sales_weekly"
+        )
         for sale in ctx.store.query(
-            "SELECT week, store_id, product_id, units FROM raw.sales_weekly"
+            f"SELECT week, store_id, product_id, units FROM {sales_table}"
         ):
-            week = _as_date(sale["week"])
+            try:
+                week = _as_date(sale["week"])
+                units = int(sale["units"])
+            except (ValueError, TypeError):
+                continue
             store_id = str(sale["store_id"])
             product_id = str(sale["product_id"])
-            units = int(sale["units"])
             for agreement in agreements:
                 if (
                     store_id not in agreement.stores

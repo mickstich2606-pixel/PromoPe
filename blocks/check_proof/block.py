@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from contract.agent import Agent, Tool
 from contract.block import Block, BlockContext, BlockResult
 from contract.scoring import Evidence
-from shelfguard.agreements import agreements_from_documents
+from shelfguard.agreements import agreements_from_documents, agreements_from_rows
 from shelfguard.csvdata import deductions_from_rows, visits_from_rows
 from shelfguard.rules import decide_all
 
@@ -79,17 +79,35 @@ class CheckProof(Block[CheckProofInput, CheckProofOutput]):
     ) -> BlockResult[CheckProofOutput]:
         settings = CheckProofSettings.model_validate(ctx.settings)
         limit = _limit(ctx)
-        stores = ctx.store.query("SELECT store_id, cluster FROM raw.stores")
-        agreements = agreements_from_documents(
-            ctx.store.documents("agreements"), stores
+        tables = set(ctx.store.tables())
+        stores_table = "clean.stores" if "clean.stores" in tables else "raw.stores"
+        stores = ctx.store.query(f"SELECT store_id, cluster FROM {stores_table}")
+        agreements = (
+            agreements_from_rows(ctx.store.query("SELECT * FROM clean.agreements"))
+            if "clean.agreements" in tables
+            else agreements_from_documents(ctx.store.documents("agreements"), stores)
         )
-        deductions = deductions_from_rows(
-            ctx.store.query("SELECT * FROM raw.deductions")
+        deduction_table = (
+            "clean.deductions" if "clean.deductions" in tables else "raw.deductions"
         )
-        visits = visits_from_rows(ctx.store.query("SELECT * FROM raw.visits"))
+        visit_table = "clean.visits" if "clean.visits" in tables else "raw.visits"
+        raw_deductions = ctx.store.query(f"SELECT * FROM {deduction_table}")
+        deductions = []
+        malformed: set[str] = set()
+        for row in raw_deductions:
+            try:
+                deductions.extend(deductions_from_rows([row]))
+            except (ValueError, TypeError, KeyError):
+                malformed.add(str(row["deduction_id"]))
+        visits = []
+        for row in ctx.store.query(f"SELECT * FROM {visit_table}"):
+            try:
+                visits.extend(visits_from_rows([row]))
+            except (ValueError, TypeError, KeyError):
+                ctx.note(f"{row.get('visit_id')}: malformed visit excluded from proof")
         by_id = {item.deduction_id: item.agreement_ids for item in inputs.matches}
         ruled = decide_all(deductions, by_id, agreements, visits, limit)
-        decisions = [
+        decided = [
             Decision(
                 deduction_id=item.deduction_id,
                 agreement_ids=list(item.agreement_ids),
@@ -104,6 +122,30 @@ class CheckProof(Block[CheckProofInput, CheckProofOutput]):
             )
             for item in ruled
         ]
+        by_decision = {item.deduction_id: item for item in decided}
+        decisions = []
+        for row in raw_deductions:
+            record_id = str(row["deduction_id"])
+            if record_id in malformed:
+                decisions.append(
+                    Decision(
+                        deduction_id=record_id,
+                        agreement_ids=[],
+                        finding="no_agreement",
+                        reason="",
+                        disputable_amount=0,
+                        route="analyst",
+                        evidence=[
+                            Evidence(
+                                source="deductions",
+                                id=record_id,
+                                quote="Malformed input; review data",
+                            )
+                        ],
+                    )
+                )
+            else:
+                decisions.append(by_decision[record_id])
         checks = 0
         if settings.method == "agent" and ctx.model is not None:
             checks = _recheck(

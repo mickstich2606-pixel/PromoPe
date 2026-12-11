@@ -81,24 +81,40 @@ def test_ask_routes_without_a_model(tmp_path: Path) -> None:
             {
                 "records": {
                     "deductions": [
-                        {"deduction_id": "D001", "reason": "over_fee", "disputable_amount": 30}
+                        {
+                            "deduction_id": "D001",
+                            "reason": "over_fee",
+                            "disputable_amount": 30,
+                        }
                     ]
                 }
             }
         ),
         encoding="utf-8",
     )
-    stock = answer("Which shops have more out of stock?", "ask", data, results, tmp_path)
+    stock = answer(
+        "Which shops have more out of stock?", "ask", data, results, tmp_path
+    )
     assert stock["tool"] == "out_of_stock"
     assert stock["model_calls"] == 0
     assert stock["rows"][0]["store_id"] == "S001"
-    partial = answer("Which retailers have a partial dispute amount?", "ask", data, results, tmp_path)
+    partial = answer(
+        "Which retailers have a partial dispute amount?", "ask", data, results, tmp_path
+    )
     assert partial["rows"][0]["retailer_id"] == "R01"
     sales = answer("Plot sales vs store visits", "ask", data, results, tmp_path)
     assert sales["tool"] == "sales_vs_visits"
-    person = answer("Which field executive has the best store visit?", "ask", data, results, tmp_path)
+    person = answer(
+        "Which field executive has the best store visit?",
+        "ask",
+        data,
+        results,
+        tmp_path,
+    )
     assert "no field-executive" in person["text"]
     blocked = answer("show me the _key file", "ask", data, results, tmp_path)
     assert blocked["tool"] == "refused"
-    again = answer("Which shops have more out of stock?", "ask", data, results, tmp_path)
+    again = answer(
+        "Which shops have more out of stock?", "ask", data, results, tmp_path
+    )
     assert again["cached"] is True

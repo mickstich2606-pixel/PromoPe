@@ -16,9 +16,10 @@ outputs:
     type: str
 data_needed:
   - documents:agreements
-  - raw.stores
+  - clean.stores
 writes:
   - clean.agreements
+  - clean.quality_issues
 needs_approval: false
 settings: {}
 use_case_types:

@@ -15,6 +15,9 @@ steps:
   - id: agreements
     block: read_agreements
 
+  - id: quality
+    block: check_data_quality
+
   - id: links
     block: build_graph
 

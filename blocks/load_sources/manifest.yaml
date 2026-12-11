@@ -2,8 +2,8 @@
 name: load_sources
 version: 1.0.0
 description: >
-  Copies deductions, visits, and weekly sales from the raw files into clean
-  tables the later blocks query.
+  Standardizes normal input tables into clean tables, preserves every row,
+  and records malformed values for analyst review.
 use_when:
   - The run is starting and the spreadsheets need to become working tables.
 not_for:
@@ -22,10 +22,17 @@ data_needed:
   - raw.deductions
   - raw.visits
   - raw.sales_weekly
+  - raw.retailers
+  - raw.stores
+  - raw.products
 writes:
   - clean.deductions
   - clean.visits
   - clean.sales_weekly
+  - clean.retailers
+  - clean.stores
+  - clean.products
+  - clean.quality_issues
 needs_approval: false
 settings: {}
 use_case_types:

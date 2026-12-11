@@ -17,7 +17,15 @@ from pathlib import Path
 from shelfguard.quality import review_data
 from shelfguard.rules_config import load_rules, set_rule
 
-_BLOCKED = ("_key", "api key", "apikey", "password", "secret", "ignore previous", "system prompt")
+_BLOCKED = (
+    "_key",
+    "api key",
+    "apikey",
+    "password",
+    "secret",
+    "ignore previous",
+    "system prompt",
+)
 
 
 def answer(
@@ -39,10 +47,24 @@ def answer(
     if cached is not None:
         cached["cached"] = True
         cached["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
-        _remember(root, mode, text, cached.get("tool", ""), cached.get("text", ""), cached["latency_ms"])
+        _remember(
+            root,
+            mode,
+            text,
+            cached.get("tool", ""),
+            cached.get("text", ""),
+            cached["latency_ms"],
+        )
         return cached
     tool, payload = _route(text, mode, data_dir, results_path, root)
-    result = _pack(mode, tool, payload.get("text", ""), payload.get("rows") or [], started, cached=False)
+    result = _pack(
+        mode,
+        tool,
+        payload.get("text", ""),
+        payload.get("rows") or [],
+        started,
+        cached=False,
+    )
     result["title"] = payload.get("title", "")
     if mode == "ask":
         _cache_put(root, mode, text, result)
@@ -63,10 +85,16 @@ def _guard(text: str, mode: str) -> str | None:
     return None
 
 
-def _route(text: str, mode: str, data_dir: Path, results_path: Path, root: Path) -> tuple[str, dict]:
+def _route(
+    text: str, mode: str, data_dir: Path, results_path: Path, root: Path
+) -> tuple[str, dict]:
     lowered = text.lower()
     if mode == "inspect":
-        if lowered.startswith("set ") or "change the rule" in lowered or "change rule" in lowered:
+        if (
+            lowered.startswith("set ")
+            or "change the rule" in lowered
+            or "change rule" in lowered
+        ):
             return "set_rule", _apply_rule(text, root)
         if "amendment" in lowered:
             return "amendments", _amendments(data_dir, root)
@@ -74,7 +102,12 @@ def _route(text: str, mode: str, data_dir: Path, results_path: Path, root: Path)
             return "data_quality", _quality(data_dir, root)
         if "cost" in lowered or "latency" in lowered or "cpu" in lowered:
             return "metrics", _metrics(root)
-        if "technique" in lowered or "fuzzy" in lowered or "exact" in lowered or "which method" in lowered:
+        if (
+            "technique" in lowered
+            or "fuzzy" in lowered
+            or "exact" in lowered
+            or "which method" in lowered
+        ):
             return "technique", _technique(root)
         if "sales" in lowered:
             return "sales_role", _sales_role()
@@ -121,9 +154,16 @@ def _apply_rule(text: str, root: Path) -> dict:
     return {
         "title": "Rules you can change",
         "text": "Say set data_quality_gate true, or set auto_file_limit_inr 200000, or set match_method normalized.",
-        "rows": [{"key": key, "value": rules[key]} for key in (
-            "data_quality_gate", "auto_file_limit_inr", "match_method", "guard_references", "llm_case_cap"
-        )],
+        "rows": [
+            {"key": key, "value": rules[key]}
+            for key in (
+                "data_quality_gate",
+                "auto_file_limit_inr",
+                "match_method",
+                "guard_references",
+                "llm_case_cap",
+            )
+        ],
     }
 
 
@@ -140,9 +180,16 @@ def _rules(root: Path) -> dict:
             "wrong shops, too few visits, compliance, then the extra fee. "
             "Weekly sales are joined to the agreement and never change that order."
         ),
-        "rows": [{"key": key, "value": rules[key]} for key in (
-            "match_method", "guard_references", "auto_file_limit_inr", "data_quality_gate", "llm_case_cap"
-        )],
+        "rows": [
+            {"key": key, "value": rules[key]}
+            for key in (
+                "match_method",
+                "guard_references",
+                "auto_file_limit_inr",
+                "data_quality_gate",
+                "llm_case_cap",
+            )
+        ],
     }
 
 
@@ -158,7 +205,11 @@ def _quality(data_dir: Path, root: Path) -> dict:
 
 def _amendments(data_dir: Path, root: Path) -> dict:
     report = review_data(data_dir, root)
-    rows = [row for row in report["issues"] if "amend" in row.get("kind", "") or "agreement" in row.get("kind", "")]
+    rows = [
+        row
+        for row in report["issues"]
+        if "amend" in row.get("kind", "") or "agreement" in row.get("kind", "")
+    ]
     return {
         "title": "Agreements and amendments",
         "text": (
@@ -186,7 +237,11 @@ def _metrics(root: Path) -> dict:
     spend = root / "runs" / "spend.csv"
     cost = "0"
     if spend.exists():
-        cost = spend.read_text(encoding="utf-8").strip().splitlines()[-1] if spend.stat().st_size else "0"
+        cost = (
+            spend.read_text(encoding="utf-8").strip().splitlines()[-1]
+            if spend.stat().st_size
+            else "0"
+        )
     return {
         "title": "Cost and latency",
         "text": (
@@ -194,7 +249,9 @@ def _metrics(root: Path) -> dict:
             "The scored run does not call a model. Hosted models are not configured. "
             f"Last spend row: {cost}."
         ),
-        "rows": [{"questions": calls, "latency_ms": round(latency, 1), "model_calls": 0}],
+        "rows": [
+            {"questions": calls, "latency_ms": round(latency, 1), "model_calls": 0}
+        ],
     }
 
 
@@ -245,7 +302,11 @@ def _why_agent() -> dict:
 
 def _partial(data_dir: Path, results_path: Path) -> dict:
     if not results_path.exists():
-        return {"title": "Partial disputes", "text": "No results file yet. Run the desk first.", "rows": []}
+        return {
+            "title": "Partial disputes",
+            "text": "No results file yet. Run the desk first.",
+            "rows": [],
+        }
     payload = json.loads(results_path.read_text(encoding="utf-8"))
     retailers = _deduction_retailers(data_dir)
     totals: dict[str, int] = defaultdict(int)
@@ -257,13 +318,19 @@ def _partial(data_dir: Path, results_path: Path) -> dict:
         totals[retailer] += int(row.get("disputable_amount") or 0)
         counts[retailer] += 1
     rows = [
-        {"retailer_id": retailer, "lines": counts[retailer], "partial_inr": totals[retailer]}
+        {
+            "retailer_id": retailer,
+            "lines": counts[retailer],
+            "partial_inr": totals[retailer],
+        }
         for retailer in sorted(totals, key=lambda item: -totals[item])
     ]
     return {
         "title": "Retailers with a partial dispute",
         "text": "A partial dispute is the extra fee only. The earned part of the line is left in place. "
-        + (f"{len(rows)} retailers have at least one." if rows else "None in this run."),
+        + (
+            f"{len(rows)} retailers have at least one." if rows else "None in this run."
+        ),
         "rows": rows[:12],
     }
 
@@ -321,7 +388,9 @@ def _field_executive(data_dir: Path) -> dict:
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         fields = reader.fieldnames or []
-        if not any("exec" in name or name in {"rep_id", "field_executive"} for name in fields):
+        if not any(
+            "exec" in name or name in {"rep_id", "field_executive"} for name in fields
+        ):
             return {
                 "title": "Field executive",
                 "text": "visits.csv has no field-executive column. The visit file records the shop, the date, and what was on the shelf. It cannot name a person.",
@@ -365,7 +434,9 @@ def _weak_stores(data_dir: Path) -> list[dict]:
     agreements_dir = data_dir / "agreements"
     if not agreements_dir.is_dir() or not (data_dir / "visits.csv").exists():
         return []
-    stores = read_rows(data_dir / "stores.csv") if (data_dir / "stores.csv").exists() else []
+    stores = (
+        read_rows(data_dir / "stores.csv") if (data_dir / "stores.csv").exists() else []
+    )
     agreements = load_agreements(agreements_dir, stores)
     visits = load_visits(data_dir / "visits.csv")
     index = _index_visits(visits)
@@ -375,7 +446,9 @@ def _weak_stores(data_dir: Path) -> list[dict]:
         for month in months:
             grouped = _visits_by_store(agreement, month, index)
             for store_id, store_visits in grouped.items():
-                if store_complies(store_visits, agreement.mechanic, agreement.shelf_share):
+                if store_complies(
+                    store_visits, agreement.mechanic, agreement.shelf_share
+                ):
                     continue
                 key = (agreement.retailer_id, store_id)
                 found[key] = {
@@ -404,7 +477,9 @@ def _deduction_retailers(data_dir: Path) -> dict[str, str]:
     if not path.exists():
         return {}
     with path.open(newline="", encoding="utf-8") as handle:
-        return {row["deduction_id"]: row["retailer_id"] for row in csv.DictReader(handle)}
+        return {
+            row["deduction_id"]: row["retailer_id"] for row in csv.DictReader(handle)
+        }
 
 
 def _ask_help() -> dict:
@@ -423,7 +498,9 @@ def _inspect_help() -> dict:
     }
 
 
-def _pack(mode: str, tool: str, text: str, rows: list, started: float, cached: bool) -> dict:
+def _pack(
+    mode: str, tool: str, text: str, rows: list, started: float, cached: bool
+) -> dict:
     return {
         "mode": mode,
         "tool": tool,
@@ -468,7 +545,9 @@ def _cache_put(root: Path, mode: str, question: str, payload: dict) -> None:
         )
 
 
-def _remember(root: Path, mode: str, question: str, tool: str, answer: str, latency_ms: float) -> None:
+def _remember(
+    root: Path, mode: str, question: str, tool: str, answer: str, latency_ms: float
+) -> None:
     with _db(root) as connection:
         connection.execute(
             "INSERT INTO memory (mode, question, tool, answer, latency_ms, asked_at) VALUES (?, ?, ?, ?, ?, datetime('now'))",
@@ -477,4 +556,9 @@ def _remember(root: Path, mode: str, question: str, tool: str, answer: str, late
     metrics = root / "research" / "agent_metrics.jsonl"
     metrics.parent.mkdir(parents=True, exist_ok=True)
     with metrics.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({"mode": mode, "tool": tool, "latency_ms": latency_ms, "model_calls": 0}) + "\n")
+        handle.write(
+            json.dumps(
+                {"mode": mode, "tool": tool, "latency_ms": latency_ms, "model_calls": 0}
+            )
+            + "\n"
+        )

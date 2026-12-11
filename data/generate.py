@@ -12,6 +12,7 @@ import json
 import random
 import re
 import sys
+import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -23,7 +24,7 @@ if str(_ROOT) not in sys.path:
 
 from data.templates.prose import render_agreement, render_amendment  # noqa: E402
 from shelfguard.agreements import load_agreements  # noqa: E402
-from shelfguard.csvdata import load_deductions, load_visits, write_rows  # noqa: E402
+from shelfguard.csvdata import load_deductions, load_visits, read_rows, write_rows  # noqa: E402
 from shelfguard.matching import extract_codes  # noqa: E402
 from shelfguard.pipeline import classify  # noqa: E402
 
@@ -966,6 +967,7 @@ def generate(seed: int, out: str | Path) -> dict:
         )
 
     _assert_counts(book.plants)
+    _plant_extra_partial(book.plants, agreements, rng)
 
     book.plants.sort(key=lambda plant: (plant.day, plant.seq, plant.invoice_id))
     for index, plant in enumerate(book.plants, start=1):
@@ -986,12 +988,112 @@ def generate(seed: int, out: str | Path) -> dict:
         names,
     )
     summary = _check(out_path, seed, agreements, book.plants)
+    summary["quality_cases"] = _plant_quality_cases(out_path)
     print(
         f"seed {seed}: {summary['deductions']} deductions, {summary['visits']} visits, "
         f"{summary['agreements']} agreements, auto-file {summary['auto_filed']}, "
         f"within limit {summary['within_limit_pct']:.1%}"
     )
     return summary
+
+
+def _plant_quality_cases(out: Path) -> dict[str, str]:
+    """Add review cases after scoring checks without changing expected findings."""
+    deduction_path = out / "deductions.csv"
+    rows = read_rows(deduction_path)
+    key = json.loads((out / "_key" / "answer_key.json").read_text(encoding="utf-8"))
+    no_agreement = {
+        row["deduction_id"]
+        for row in key["records"]["deductions"]
+        if row["finding"] == "no_agreement"
+    }
+    candidates = [row for row in rows if row["deduction_id"] in no_agreement]
+    if len(candidates) < 2:
+        raise RuntimeError("Need two no-agreement rows for date review cases")
+    candidates[0]["date"] = "Feb 30, 2026"
+    candidates[1]["date"] = "05/14/2026"
+    write_rows(deduction_path, rows, list(rows[0]))
+
+    folder = out / "agreements"
+    next_number = (
+        max(int(path.stem[1:]) for path in folder.glob("A[0-9][0-9][0-9].md")) + 1
+    )
+    incomplete_id = f"A{next_number:03d}"
+    reversed_id = f"A{next_number + 1:03d}"
+    (folder / f"{incomplete_id}.md").write_text(
+        f"# Agreement {incomplete_id}\n\n"
+        "Retailer: R01\nStores: S999\n"
+        "Start date: 30 Jan 2024\nEnd date: 05/14/2026\n"
+        "Mechanic: display\nMonthly fee: INR 85000\n",
+        encoding="utf-8",
+    )
+    (folder / f"{reversed_id}.md").write_text(
+        f"# Agreement {reversed_id}\n\n"
+        "## Terms\n"
+        f"- agreement_id: {reversed_id}\n"
+        "- retailer_id: R01\n- promo_code: PC-9997\n"
+        "- mechanic: display\n- start_date: 2026-06-01\n"
+        "- end_date: 2026-04-30\n- monthly_fee_inr: 95000\n"
+        "- compliance_threshold_pct: 70\n- stores: S001\n"
+        "- products: P001\n",
+        encoding="utf-8",
+    )
+    (folder / f"{reversed_id}_amend_1.md").write_text(
+        f"# Amendment 1 to {reversed_id}\n\n"
+        "Revised end date: \nMonthly fee: INR 97000\n",
+        encoding="utf-8",
+    )
+    cases = {
+        "invalid_date_deduction": candidates[0]["deduction_id"],
+        "mixed_date_deduction": candidates[1]["deduction_id"],
+        "incomplete_unknown_store_agreement": incomplete_id,
+        "reversed_date_agreement": reversed_id,
+        "missing_date_amendment": f"{reversed_id}_amend_1",
+    }
+    (out / "quality_cases.json").write_text(
+        json.dumps(cases, indent=2) + "\n", encoding="utf-8"
+    )
+    return cases
+
+
+def _plant_extra_partial(
+    plants: list[Plant], agreements: list[Agr], rng: random.Random
+) -> None:
+    """Raise invalid/partial findings from 20% to 30% without removing rows."""
+    target = round(len(plants) * 0.30)
+    current = sum(plant.finding in ("invalid", "partial") for plant in plants)
+    needed = target - current
+    if needed < 0:
+        raise RuntimeError("Already above the 30% finding target")
+    fees = {agreement.agreement_id: agreement.fee for agreement in agreements}
+    duplicate_slots = {
+        (plant.agreement_ids[0], plant.period_start)
+        for plant in plants
+        if plant.agreement_ids and "duplicate" in plant.tags
+    }
+    eligible = [
+        plant
+        for plant in plants
+        if plant.finding == "valid"
+        and len(plant.agreement_ids) == 1
+        and not plant.tags
+        and not plant.injected
+        and (plant.agreement_ids[0], plant.period_start) not in duplicate_slots
+    ]
+    if len(eligible) < needed:
+        raise RuntimeError(
+            f"Need {needed} valid rows for partial cases; found {len(eligible)}"
+        )
+    for plant in rng.sample(eligible, needed):
+        gap = rng.randrange(1, 13) * 5_000
+        plant.amount = fees[plant.agreement_ids[0]] + gap
+        plant.finding = "partial"
+        plant.reason = "over_fee"
+        plant.disputable_amount = gap
+        plant.tags = (*plant.tags, "over_fee_30pct")
+    findings = Counter(plant.finding for plant in plants)
+    if findings["invalid"] + findings["partial"] != target:
+        raise RuntimeError(f"30% finding target missed: {findings}")
 
 
 def _assert_counts(plants: list[Plant]) -> None:
@@ -1546,8 +1648,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate ShelfGuard data")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--zip", type=Path, help="Also package the generated folder as a ZIP"
+    )
     args = parser.parse_args()
     generate(args.seed, args.out)
+    if args.zip:
+        out = args.out.resolve()
+        archive = args.zip.resolve()
+        if archive.is_relative_to(out):
+            parser.error("--zip must be outside --out")
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(
+            archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6
+        ) as package:
+            for path in sorted(out.rglob("*")):
+                if path.is_file():
+                    package.write(path, path.relative_to(out.parent).as_posix())
+        with zipfile.ZipFile(archive) as package:
+            if package.testzip() is not None:
+                raise RuntimeError("Generated ZIP failed CRC verification")
+        print(f"Package: {archive}")
 
 
 if __name__ == "__main__":

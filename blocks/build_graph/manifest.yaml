@@ -17,7 +17,7 @@ outputs:
   - name: summary
     type: str
 data_needed:
-  - raw.stores
+  - clean.stores
   - clean.agreements
   - "graph.json when the generator wrote one; a missing file is fine"
 writes:

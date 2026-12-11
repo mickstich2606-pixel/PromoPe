@@ -13,9 +13,10 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from shelfguard.agreements import load_agreements
-from shelfguard.csvdata import load_deductions, load_visits, read_rows
+from shelfguard.csvdata import deductions_from_rows, load_visits, read_rows
 from shelfguard.matching import match_one
 from shelfguard.models import Deduction
+from shelfguard.normalization import normalize_rows
 from shelfguard.notes import strip_injection
 from shelfguard.pipeline import classify
 from shelfguard.structured import parse_structured
@@ -28,7 +29,17 @@ class _Ids(BaseModel):
 def _load(data_dir: Path):
     stores = read_rows(data_dir / "stores.csv")
     agreements = load_agreements(data_dir / "agreements", stores)
-    deductions = load_deductions(data_dir / "deductions.csv")
+    normalized, _issues = normalize_rows(
+        "deductions", read_rows(data_dir / "deductions.csv")
+    )
+    deductions = []
+    for row in normalized:
+        try:
+            deductions.extend(deductions_from_rows([row]))
+        except (ValueError, TypeError, KeyError):
+            # Research baselines compare parseable rows; the runtime still
+            # returns an analyst decision for every malformed deduction.
+            continue
     visits = load_visits(data_dir / "visits.csv")
     return agreements, deductions, visits
 

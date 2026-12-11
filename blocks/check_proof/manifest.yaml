@@ -21,10 +21,10 @@ outputs:
   - name: summary
     type: str
 data_needed:
-  - raw.deductions
-  - raw.visits
-  - raw.stores
-  - documents:agreements
+  - clean.deductions
+  - clean.visits
+  - clean.stores
+  - clean.agreements
   - meta.json params.auto_file_limit_inr
 writes: []
 needs_approval: false

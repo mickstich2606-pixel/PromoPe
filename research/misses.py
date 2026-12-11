@@ -87,7 +87,9 @@ def capture(data_dir: Path, out_dir: Path | None = None) -> dict:
         "lines_a_model_could_still_be_asked": len(still_wrong),
         "folder": str(folder),
     }
-    (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (folder / "summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
     return summary
 
 

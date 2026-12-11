@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 
 from shelfguard.agreements import parse_terms
+from shelfguard.freeform import prose_terms
+from shelfguard.normalization import normalize_rows
+from shelfguard.notes import notes_cancel_display, notes_cancel_price
 from shelfguard.rules_config import load_rules
 
 REQUIRED_AMENDMENT = ("agreement_id",)
@@ -101,10 +105,58 @@ def scan(data_dir: Path, root: Path | None = None) -> list[dict]:
     if folder.is_dir():
         for path in sorted(folder.glob("*.md")):
             issues.extend(_agreement_issues(path, required, stores))
-    issues.extend(_unknown_store_rows(data_dir / "visits.csv", "visit_id", stores, "visits"))
     issues.extend(
-        _unknown_store_rows(data_dir / "sales_weekly.csv", "week", stores, "sales_weekly")
+        _unknown_store_rows(data_dir / "visits.csv", "visit_id", stores, "visits")
     )
+    issues.extend(
+        _unknown_store_rows(
+            data_dir / "sales_weekly.csv", "week", stores, "sales_weekly"
+        )
+    )
+    for table in ("deductions", "visits"):
+        path = data_dir / f"{table}.csv"
+        if not path.exists():
+            continue
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        _clean, found = normalize_rows(table, rows)
+        for entry in found:
+            issues.append(
+                {
+                    "file": path.name,
+                    "id": entry["record_id"],
+                    "kind": entry["issue"],
+                    "detail": f"{entry['field']}: {entry['raw_value']}",
+                    "route": "REVIEW DATA",
+                }
+            )
+        if table == "visits":
+            for row in rows:
+                notes = row.get("rep_notes") or ""
+                if row.get(
+                    "display_present", ""
+                ).strip().lower() == "true" and notes_cancel_display(notes):
+                    issues.append(
+                        {
+                            "file": path.name,
+                            "id": row.get("visit_id", ""),
+                            "kind": "notes_contradict_display",
+                            "detail": notes,
+                            "route": "REVIEW DATA",
+                        }
+                    )
+                if row.get(
+                    "promo_price_seen", ""
+                ).strip().lower() == "true" and notes_cancel_price(notes):
+                    issues.append(
+                        {
+                            "file": path.name,
+                            "id": row.get("visit_id", ""),
+                            "kind": "notes_contradict_price",
+                            "detail": notes,
+                            "route": "REVIEW DATA",
+                        }
+                    )
     return issues
 
 
@@ -131,6 +183,9 @@ def _agreement_issues(path: Path, required: list[str], stores: set[str]) -> list
     stem = path.stem
     issues: list[dict] = []
     is_amendment = "_amend_" in stem
+    if not data:
+        data, _quotes = prose_terms(text, amendment=is_amendment)
+        data.setdefault("agreement_id", stem.split("_amend_", 1)[0])
     if is_amendment:
         missing = [key for key in REQUIRED_AMENDMENT if not data.get(key)]
         if missing:
@@ -138,7 +193,8 @@ def _agreement_issues(path: Path, required: list[str], stores: set[str]) -> list
                 {
                     "file": path.name,
                     "kind": "amendment_missing_fields",
-                    "detail": "Amendment does not name agreement_id. Required: " + ", ".join(missing),
+                    "detail": "Amendment does not name agreement_id. Required: "
+                    + ", ".join(missing),
                     "route": "REVIEW DATA",
                 }
             )
@@ -152,8 +208,27 @@ def _agreement_issues(path: Path, required: list[str], stores: set[str]) -> list
                     "route": "REVIEW DATA",
                 }
             )
+        if not re.search(r"\b(?:19|20)\d{2}\b", text):
+            issues.append(
+                {
+                    "file": path.name,
+                    "kind": "amendment_missing_date",
+                    "detail": "Amendment has no issue or signing date",
+                    "route": "REVIEW DATA",
+                }
+            )
     else:
-        missing = [key for key in required if not data.get(key)]
+        missing = [
+            key
+            for key in required
+            if not data.get(key) and not (key == "stores" and data.get("cluster"))
+        ]
+        if not data.get("products"):
+            missing.append("products")
+        if data.get("mechanic") == "shelf_placement" and not data.get(
+            "shelf_share_pct"
+        ):
+            missing.append("shelf_share_pct")
         if missing:
             issues.append(
                 {
@@ -192,10 +267,14 @@ def _ids(path: Path, column: str) -> set[str]:
     if not path.exists():
         return set()
     with path.open(newline="", encoding="utf-8") as handle:
-        return {row[column].strip() for row in csv.DictReader(handle) if row.get(column)}
+        return {
+            row[column].strip() for row in csv.DictReader(handle) if row.get(column)
+        }
 
 
-def _unknown_store_rows(path: Path, id_column: str, stores: set[str], source: str) -> list[dict]:
+def _unknown_store_rows(
+    path: Path, id_column: str, stores: set[str], source: str
+) -> list[dict]:
     if not path.exists() or not stores:
         return []
     issues = []

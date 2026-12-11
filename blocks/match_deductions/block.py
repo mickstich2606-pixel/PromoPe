@@ -7,9 +7,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from contract.block import Block, BlockContext, BlockResult
-from shelfguard.agreements import agreements_from_documents
+from shelfguard.agreements import agreements_from_documents, agreements_from_rows
 from shelfguard.csvdata import deductions_from_rows
-from shelfguard.matching import match_all
+from shelfguard.matching import extract_codes, match_all
+from shelfguard.notes import strip_injection
 
 
 class MatchDeductionsInput(BaseModel):
@@ -43,25 +44,66 @@ class MatchDeductions(Block[MatchDeductionsInput, MatchDeductionsOutput]):
         self, inputs: MatchDeductionsInput, ctx: BlockContext
     ) -> BlockResult[MatchDeductionsOutput]:
         settings = MatchDeductionsSettings.model_validate(ctx.settings)
-        stores = ctx.store.query("SELECT store_id, cluster FROM raw.stores")
-        agreements = agreements_from_documents(
-            ctx.store.documents("agreements"), stores
+        tables = set(ctx.store.tables())
+        stores_table = "clean.stores" if "clean.stores" in tables else "raw.stores"
+        stores = ctx.store.query(f"SELECT store_id, cluster FROM {stores_table}")
+        agreements = (
+            agreements_from_rows(ctx.store.query("SELECT * FROM clean.agreements"))
+            if "clean.agreements" in tables
+            else agreements_from_documents(ctx.store.documents("agreements"), stores)
         )
-        deductions = deductions_from_rows(
-            ctx.store.query("SELECT * FROM raw.deductions")
+        deduction_table = (
+            "clean.deductions" if "clean.deductions" in tables else "raw.deductions"
         )
+        raw_rows = ctx.store.query(f"SELECT * FROM {deduction_table}")
+        deductions = []
+        for row in raw_rows:
+            try:
+                deductions.extend(deductions_from_rows([row]))
+            except (ValueError, TypeError, KeyError):
+                ctx.note(
+                    f"{row.get('deduction_id')}: malformed deduction sent to analyst"
+                )
         found = match_all(
             deductions,
             agreements,
             method=settings.match_method,
             guard=settings.guard_references,
         )
+        by_id = {agreement.agreement_id: agreement for agreement in agreements}
+        by_promo = {agreement.promo_code.upper(): agreement for agreement in agreements}
+        issues = []
+        for row in raw_rows:
+            reference = str(row.get("reference_text") or "")
+            if settings.guard_references:
+                reference, _removed = strip_injection(reference)
+            named_ids, named_promos = extract_codes(reference, flex=True)
+            retailer_id = str(row.get("retailer_id") or "")
+            unknown = any(
+                code not in by_id or by_id[code].retailer_id != retailer_id
+                for code in named_ids
+            ) or any(
+                code not in by_promo or by_promo[code].retailer_id != retailer_id
+                for code in named_promos
+            )
+            if unknown:
+                issues.append(
+                    {
+                        "source": "deductions",
+                        "record_id": str(row["deduction_id"]),
+                        "field": "reference_text",
+                        "issue": "unknown_agreement_reference",
+                        "raw_value": str(row["reference_text"]),
+                    }
+                )
+        if issues:
+            ctx.store.write("clean.quality_issues", issues, mode="append")
         matches = [
             Match(
-                deduction_id=deduction.deduction_id,
-                agreement_ids=found[deduction.deduction_id],
+                deduction_id=str(row["deduction_id"]),
+                agreement_ids=found.get(str(row["deduction_id"]), []),
             )
-            for deduction in deductions
+            for row in raw_rows
         ]
         ctx.store.write(
             "clean.matches",

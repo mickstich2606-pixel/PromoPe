@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+from shelfguard.freeform import prose_terms
 from shelfguard.models import AgreementView
 
 _TERM = re.compile(r"^-\s+([a-z0-9_]+):\s*(.*)$", re.IGNORECASE)
@@ -74,6 +76,8 @@ def agreements_from_documents(
         text = doc["text"]
         data, quotes = parse_terms(text)
         amend = re.fullmatch(r"(A\d{3})_amend_(\d+)", stem, re.IGNORECASE)
+        if not data:
+            data, quotes = prose_terms(text, amendment=amend is not None)
         if amend:
             agreement_id = amend.group(1).upper()
             number = int(amend.group(2))
@@ -127,7 +131,15 @@ def agreements_from_documents(
         end = _parse_date(data.get("end_date", ""))
         fee = _parse_int(data.get("monthly_fee_inr", ""))
         threshold = _parse_int(data.get("compliance_threshold_pct", ""))
-        if start is None or end is None or fee is None or threshold is None:
+        if (
+            start is None
+            or end is None
+            or start > end
+            or fee is None
+            or threshold is None
+            or fee < 0
+            or not 0 <= threshold <= 100
+        ):
             continue
         mechanic = (data.get("mechanic") or "").strip()
         retailer_id = (data.get("retailer_id") or "").strip()
@@ -142,6 +154,16 @@ def agreements_from_documents(
             else None
         )
         products = tuple(_stores_from(data.get("products", "")))
+        if (
+            not mechanic
+            or not retailer_id
+            or not promo
+            or not store_ids
+            or not products
+        ):
+            continue
+        if mechanic == "shelf_placement" and shelf is None:
+            continue
         views.append(
             AgreementView(
                 agreement_id=agreement_id,
@@ -161,3 +183,46 @@ def agreements_from_documents(
             )
         )
     return views
+
+
+def agreement_row(view: AgreementView) -> dict[str, Any]:
+    """Store all effective terms and provenance in clean.agreements."""
+    return {
+        "agreement_id": view.agreement_id,
+        "retailer_id": view.retailer_id,
+        "promo_code": view.promo_code,
+        "mechanic": view.mechanic,
+        "start_date": view.start.isoformat(),
+        "end_date": view.end.isoformat(),
+        "monthly_fee_inr": view.fee,
+        "threshold_pct": view.threshold_pct,
+        "shelf_share_pct": "" if view.shelf_share is None else str(view.shelf_share),
+        "stores": "|".join(sorted(view.stores)),
+        "products": "|".join(view.products),
+        "cluster": view.cluster or "",
+        "file_for_json": json.dumps(view.file_for),
+        "quotes_json": json.dumps(view.quotes),
+    }
+
+
+def agreements_from_rows(rows: list[dict[str, Any]]) -> list[AgreementView]:
+    """Rehydrate the same terms consumed by matching and proof."""
+    return [
+        AgreementView(
+            agreement_id=str(row["agreement_id"]),
+            retailer_id=str(row["retailer_id"]),
+            promo_code=str(row["promo_code"]),
+            mechanic=str(row["mechanic"]),
+            start=date.fromisoformat(str(row["start_date"])),
+            end=date.fromisoformat(str(row["end_date"])),
+            fee=int(row["monthly_fee_inr"]),
+            threshold_pct=int(row["threshold_pct"]),
+            shelf_share=_parse_int(str(row.get("shelf_share_pct") or "")),
+            stores=frozenset(_stores_from(str(row["stores"]))),
+            products=tuple(_stores_from(str(row.get("products") or ""))),
+            cluster=str(row.get("cluster") or "") or None,
+            file_for=json.loads(str(row.get("file_for_json") or "{}")),
+            quotes=json.loads(str(row.get("quotes_json") or "{}")),
+        )
+        for row in rows
+    ]

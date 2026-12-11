@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: check_data_quality
+version: 1.0.0
+description: >
+  Reads standardized tables and agreement documents, validates fields and
+  references, and records row-level issues without removing source rows.
+use_when:
+  - Standardized promotion data needs a complete quality review.
+not_for:
+  - Deciding whether a deduction was earned.
+inputs: []
+outputs:
+  - name: issues
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - clean.deductions
+  - clean.visits
+  - clean.sales_weekly
+  - clean.retailers
+  - clean.stores
+  - clean.products
+  - clean.agreements
+  - documents:agreements
+writes:
+  - clean.quality_issues
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation

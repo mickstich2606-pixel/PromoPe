@@ -17,11 +17,12 @@ outputs:
   - name: summary
     type: str
 data_needed:
-  - raw.deductions
-  - raw.stores
-  - documents:agreements
+  - clean.deductions
+  - clean.stores
+  - clean.agreements
 writes:
   - clean.matches
+  - clean.quality_issues
 needs_approval: false
 settings:
   match_method:

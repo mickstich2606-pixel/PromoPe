@@ -27,8 +27,11 @@ class BuildGraph(Block[BuildGraphInput, BuildGraphOutput]):
         self, inputs: BuildGraphInput, ctx: BlockContext
     ) -> BlockResult[BuildGraphOutput]:
         links: list[dict[str, str]] = []
+        stores_table = (
+            "clean.stores" if "clean.stores" in ctx.store.tables() else "raw.stores"
+        )
         for store in ctx.store.query(
-            "SELECT store_id, retailer_id, cluster FROM raw.stores"
+            f"SELECT store_id, retailer_id, cluster FROM {stores_table}"
         ):
             links.append(
                 {
