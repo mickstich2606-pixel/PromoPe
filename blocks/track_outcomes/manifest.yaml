@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: track_outcomes
+version: 1.0.0
+description: >
+  Records every deduction: the finding, the reason, the disputable amount, the
+  route, and the evidence. This list is what results.json scores.
+use_when:
+  - The findings are done and the run needs a ledger.
+not_for:
+  - Changing a finding or filing a pack.
+inputs:
+  - name: decisions
+    type: list[Decision]
+outputs:
+  - name: results
+    type: list[DeductionResult]
+  - name: summary
+    type: str
+data_needed: []
+writes:
+  - kpi.ledger
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation

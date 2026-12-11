@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: file_disputes
+version: 1.0.0
+description: >
+  Writes an evidence pack for a deduction that was not earned. It is filed on
+  its own only when the finding is invalid or partial and the disputable amount
+  is within the limit. Everything else goes to the analyst. A valid line is
+  not written. This is a limit, not an approval step.
+use_when:
+  - A finding is ready and someone must send the dispute or queue it.
+not_for:
+  - Changing the finding. The route was already decided.
+inputs:
+  - name: decisions
+    type: list[Decision]
+outputs:
+  - name: filed
+    type: int
+  - name: analyst
+    type: int
+  - name: left_alone
+    type: int
+  - name: summary
+    type: str
+data_needed: []
+writes:
+  - outbox/dispute-<id>.md
+  - outbox/analyst-<id>.md
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation

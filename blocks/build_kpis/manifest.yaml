@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: build_kpis
+version: 1.0.0
+description: >
+  Adds up weekly sales of each agreement's products in its shops, during its
+  dates. Sales support a finding. They never decide one.
+use_when:
+  - You want the sales picture next to a promotion, without letting it rule.
+not_for:
+  - Matching a deduction or judging compliance.
+inputs: []
+outputs:
+  - name: rows
+    type: int
+  - name: units
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - clean.agreements
+  - raw.sales_weekly
+writes:
+  - kpi.promotion_sales
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation
+  - analytics_automation

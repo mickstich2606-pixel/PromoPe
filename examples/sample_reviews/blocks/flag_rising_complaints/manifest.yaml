@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: flag_rising_complaints
+version: 1.0.0
+description: >
+  Flags products whose complaint rate in the recent weeks is clearly higher than
+  in the weeks before (two-proportion z-test with minimum size and count).
+use_when:
+  - You have themed reviews over several weeks and want early warning of a rise.
+not_for:
+  - Deciding whether the rise is a product problem; pair it with check_evidence.
+  - Products with very few reviews; they will not reach the minimum count.
+inputs:
+  - name: reviews
+    type: list[LinkedReview]
+outputs:
+  - name: flags
+    type: list[Flag]
+  - name: products_checked
+    type: int
+  - name: recent_from
+    type: date | null
+    description: First day of the recent window.
+data_needed: []
+writes: []
+needs_approval: false
+settings:
+  recent_weeks:
+    default: 2
+    description: How many of the latest weeks count as recent.
+  z_threshold:
+    default: 2.0
+  min_rate_increase:
+    default: 0.15
+    description: Recent rate minus earlier rate, as a fraction.
+  min_recent_complaints:
+    default: 6
+  complaint_themes:
+    default: [defect, safety, delivery, packaging, price, service, other]
+use_case_types:
+  - analytics_automation
+  - decision_intelligence

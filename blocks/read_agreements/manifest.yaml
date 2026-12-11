@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: read_agreements
+version: 1.0.0
+description: >
+  Reads each agreement and its amendments. A later page replaces only the
+  terms it names, and the highest amendment number wins.
+use_when:
+  - Promotion terms live in markdown, including amendments.
+not_for:
+  - Deciding whether a deduction was earned.
+inputs: []
+outputs:
+  - name: agreements
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - documents:agreements
+  - raw.stores
+writes:
+  - clean.agreements
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation

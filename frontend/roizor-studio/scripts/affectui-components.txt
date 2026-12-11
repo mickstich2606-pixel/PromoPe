@@ -1,0 +1,32 @@
+# affectUI components used by this app (free, MIT).
+# One slug per line. `npm run ui:add` re-pulls every slug into src/components/ui.
+# Browse slugs at https://www.affectui.com/components
+avatar
+badge
+breadcrumb
+button
+card
+empty-state
+icon-button
+number-input
+popover
+profile-menu
+scroll-area
+segmented-control
+select
+separator
+tag-input
+text-area
+text-field
+tooltip
+code-block
+switch
+notification-stack
+resizable
+toggle-group
+thinking-loader
+message-actions
+tool-call-card
+spinner
+change-summary
+decision-inbox

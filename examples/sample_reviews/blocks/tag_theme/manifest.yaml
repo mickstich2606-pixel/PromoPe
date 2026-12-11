@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: tag_theme
+version: 1.0.0
+description: >
+  Tags every review with one theme from a fixed list (defect, safety, delivery,
+  packaging, price, service, praise, other), by keyword rules or by a model.
+use_when:
+  - You need to count what customers complain about.
+  - You want a free keyword baseline to compare a model against.
+not_for:
+  - Free-form topic discovery; the theme list is fixed.
+  - Sentiment scores; it gives one theme, not a score.
+inputs:
+  - name: reviews
+    type: list[Review]
+outputs:
+  - name: tagged
+    type: list[TaggedReview]
+    description: Each review with its theme and the method that tagged it.
+  - name: method_used
+    type: keyword | model | mixed
+  - name: counts
+    type: dict[theme, int]
+  - name: results
+    type: list[ThemeResult]
+    description: results.json records of type "reviews" (review_id, theme, method, evidence).
+data_needed: []
+writes: []
+needs_approval: false
+settings:
+  method:
+    default: model
+    description: keyword or model. model falls back to keyword when no model is set.
+  batch_size:
+    default: 40
+    description: Reviews per model call.
+use_case_types:
+  - analytics_automation
+  - decision_intelligence

@@ -1,0 +1,67 @@
+[project]
+name = "gradient-starter"
+version = "0.1.0"
+description = "Starter repo for Gradient, the ROIzor hackathon: build a use case as a chain of blocks."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "networkx>=3.2",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.40"]
+openai = ["openai>=1.50"]
+bedrock = [
+    "anthropic[bedrock]>=0.40",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.11",
+    "pytest>=8.1",
+    "ruff>=0.6",
+    "types-networkx",
+    "types-PyYAML",
+]
+
+[tool.uv]
+# This repo is run from its own folder, not installed as a package.
+package = false
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-exclude = ["demo"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# Line length is the formatter's job; it leaves long strings alone.
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+# Strict on the contract, the runner, every block, the sample and the tests.
+# Your data/ and research/ scripts and anything in demo/ are not type-checked.
+files = ["."]
+exclude = ['^(\.venv|demo|data|research|runs|outbox)/']
+explicit_package_bases = true
+mypy_path = "."
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["anthropic", "anthropic.*", "openai", "openai.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["shelfguard", "shelfguard.*", "tests.test_rules", "tests.test_matching"]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "blocks", "examples"]
+pythonpath = ["."]
+addopts = "-q --import-mode=importlib"
+consider_namespace_packages = true

@@ -1,0 +1,50 @@
+# Dispute promotion deductions that were not earned.
+name: shelfguard
+statement: 3
+description: Check each retailer deduction against the agreement and the visits, then file or queue it.
+
+blocks_dir: blocks
+data_dir: data/out
+graph: "{data_dir}/graph.json"
+outbox: outbox
+
+steps:
+  - id: sources
+    block: load_sources
+
+  - id: agreements
+    block: read_agreements
+
+  - id: links
+    block: build_graph
+
+  - id: kpis
+    block: build_kpis
+
+  - id: matched
+    block: match_deductions
+    settings:
+      match_method: normalized
+      guard_references: true
+
+  - id: proof
+    block: check_proof
+    settings:
+      method: agent
+      agent_case_cap: 12
+      agent_step_cap: 6
+    inputs:
+      matches: $matched.matches
+
+  - id: filed
+    block: file_disputes
+    inputs:
+      decisions: $proof.decisions
+
+  - id: outcomes
+    block: track_outcomes
+    inputs:
+      decisions: $proof.decisions
+
+results:
+  deductions: $outcomes.results

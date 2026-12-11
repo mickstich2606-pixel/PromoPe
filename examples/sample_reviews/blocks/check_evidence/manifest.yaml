@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: check_evidence
+version: 1.0.0
+description: >
+  Confirms or drops each flagged product by reading its recent complaints: a
+  product problem (defect, safety) is confirmed, anything else (delivery,
+  packaging, service) is dropped. Quotes reviews and names other confirmed
+  products from the same supplier.
+use_when:
+  - A statistical flag needs a reason a person can check before acting on it.
+not_for:
+  - Finding problems on its own; it only checks flags it is given.
+inputs:
+  - name: flags
+    type: list[Flag]
+  - name: reviews
+    type: list[LinkedReview]
+outputs:
+  - name: findings
+    type: list[Finding]
+    description: One per flag, with verdict, reason, quotes and supplier links.
+  - name: confirmed
+    type: list[product_id]
+  - name: dropped
+    type: list[product_id]
+  - name: results
+    type: list[ProductResult]
+    description: results.json records of type "products" (product_id, problem, verdict, evidence) for every product reviewed.
+data_needed:
+  - "graph: product -supplied_by-> supplier (optional; used for supplier links)"
+writes: []
+needs_approval: false
+settings:
+  method:
+    default: agent
+    description: agent or rules. agent falls back to rules with no model, or when it does not answer.
+  recent_weeks:
+    default: 2
+  product_themes:
+    default: [defect, safety]
+    description: Themes that count as a product problem.
+  unclear_themes:
+    default: [other]
+    description: Themes left out when computing the product share.
+  min_product_share:
+    default: 0.5
+    description: Rules method; confirm when at least this share of recent complaints is a product theme.
+  max_steps:
+    default: 6
+    description: Agent step cap per flag.
+use_case_types:
+  - analytics_automation
+  - decision_intelligence

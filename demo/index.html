@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ShelfGuard · ROIzor</title>
+  <link rel="icon" href="/logo-roizor.svg" />
+  <style>
+    /* Light tokens from frontend/roizor-studio/src/styles/tokens.css. Purple is for actions and
+       the current place. Gold is for something that still needs a person. */
+    :root {
+      --aui-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --aui-radius-lg: 12px;
+      --page-bg: #f7f7f7;
+      --page-surface: #ffffff;
+      --page-app: #ffffff;
+      --page-line: #ececec;
+      --page-ink: #171717;
+      --page-muted: #6b6878;
+      --brand: #5c0099;
+      --brand-fill: rgba(92, 0, 153, 0.08);
+      --gold: #fdc500;
+      --rail-bg: #f5f0fa;
+      --rail-ink: #2a1f38;
+      --rail-muted: #655c73;
+      --rail-line: #e4d9ef;
+      --rail-active-bg: #eadcf8;
+      --rail-active-fg: #5c0099;
+      --chip-ok-fg: #166534;
+      --chip-ok-bg: #e9f6ed;
+      --chip-gold-fg: #935f00;
+      --chip-gold-bg: #fdf0d0;
+      --chip-neutral-fg: #616161;
+      --chip-neutral-bg: #f0f0f0;
+      --chip-danger-fg: #b91c1c;
+      --chip-danger-bg: #fef2f2;
+      --btn-primary: #5c0099;
+      --card-lift: 0 0 0 1px #e4e1e9, 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px -2px rgba(16, 24, 40, 0.10);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--aui-font);
+      font-size: 14px;
+      color: var(--page-ink);
+      background: var(--page-app);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; color: inherit; }
+    h1, h2, h3, p { margin: 0; }
+    .muted { color: var(--page-muted); }
+    .small { font-size: 12px; }
+    .studio { height: 100vh; display: grid; grid-template-rows: 52px minmax(0, 1fr); background: var(--page-app); }
+    .app-header {
+      display: flex; align-items: center; gap: 12px;
+      height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--page-line);
+    }
+    .logo { height: 22px; width: auto; display: block; }
+    .sep { width: 1px; height: 20px; background: var(--page-line); }
+    .usecase { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .usecase strong { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+    .header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    #status { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    label.seed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--page-muted); }
+    input[type="number"], #q {
+      height: 32px; border: 1px solid #e4e1e9; border-radius: 10px; background: #fff; padding: 0 10px;
+    }
+    input[type="number"] { width: 88px; }
+    input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+    button.go {
+      height: 32px; padding: 0 14px; border: 0; border-radius: 10px; cursor: pointer;
+      background: var(--btn-primary); color: #fff; font-weight: 600;
+    }
+    button.go:disabled { opacity: 0.5; cursor: wait; }
+    button.go:hover:not(:disabled) { background: #6b12ad; }
+    .frame {
+      min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px;
+      padding: 8px 12px 12px; background: var(--page-bg);
+    }
+    .dock, .detail {
+      min-width: 0; min-height: 0; overflow: hidden;
+      background: var(--page-surface); border: 1px solid var(--page-line); border-radius: var(--aui-radius-lg);
+    }
+    .dock { display: grid; grid-template-columns: 212px minmax(0, 1fr); }
+    .rail {
+      display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto;
+      padding: 10px 8px; background: var(--rail-bg); color: var(--rail-ink);
+      border-right: 1px solid var(--rail-line);
+    }
+    .rail__group { padding: 8px 10px 4px; font-size: 12px; font-weight: 500; color: var(--rail-muted); }
+    .rail button {
+      width: 100%; display: flex; justify-content: space-between; gap: 8px; align-items: center;
+      text-align: left; background: transparent; border: 0; border-radius: 8px;
+      padding: 8px 10px; cursor: pointer; color: var(--rail-ink);
+    }
+    .rail button small { color: var(--rail-muted); font-variant-numeric: tabular-nums; }
+    .rail button[aria-current="page"] {
+      background: var(--rail-active-bg); color: var(--rail-active-fg); font-weight: 600;
+      box-shadow: inset 3px 0 0 var(--brand);
+    }
+    .rail button[aria-current="page"] small { color: var(--rail-active-fg); }
+    .rail button:disabled { color: var(--rail-muted); cursor: default; }
+    .work { min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+    .ask { padding: 10px 12px 8px; border-bottom: 1px solid var(--page-line); display: flex; flex-direction: column; gap: 8px; }
+    .modes { display: flex; gap: 6px; }
+    .modes button {
+      height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--page-line);
+      background: transparent; cursor: pointer; font-weight: 600;
+    }
+    .modes button[aria-pressed="true"] { background: var(--rail-bg); color: var(--brand); border-color: transparent; }
+    #askform { display: flex; gap: 8px; }
+    #question { flex: 1; height: 32px; border: 1px solid var(--page-line); border-radius: 8px; padding: 0 10px; }
+    #answer { max-height: 140px; overflow: auto; }
+    #answer p { margin: 4px 0; }
+    .barline { display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; font-size: 12px; }
+    .bar { display: block; height: 8px; background: var(--brand); border-radius: 4px; }
+    table.mini { width: 100%; font-size: 12px; margin-top: 6px; }
+    table.mini td { padding: 2px 6px 2px 0; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+    .stats button {
+      text-align: left; background: #fff; border: 1px solid var(--page-line); border-radius: 12px;
+      padding: 12px 14px; cursor: pointer; box-shadow: var(--card-lift);
+    }
+    .stats button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--brand), var(--card-lift); background: var(--brand-fill); }
+    .stat__value { display: block; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .sheet { min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--page-line); }
+    .listhead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+    #q { flex: 1; }
+    .rows { min-height: 0; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--page-line); }
+    th { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--page-muted); font-weight: 500; white-space: nowrap; border-top: 0; }
+    tbody tr { cursor: pointer; }
+    tbody tr[aria-current="true"] { background: var(--brand-fill); }
+    .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+    .auto_filed { color: var(--chip-ok-fg); background: var(--chip-ok-bg); }
+    .analyst { color: var(--chip-gold-fg); background: var(--chip-gold-bg); }
+    .none { color: var(--chip-neutral-fg); background: var(--chip-neutral-bg); }
+    .pager {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-top: 1px solid var(--page-line); background: var(--page-surface);
+    }
+    .pager button {
+      height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid #e4e1e9; background: #fff; cursor: pointer;
+    }
+    .pager button:disabled { opacity: 0.4; cursor: default; }
+    .pager span { font-size: 12px; color: var(--page-muted); font-variant-numeric: tabular-nums; }
+    .detail { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .phead { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--page-line); }
+    .phead__tile {
+      width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+      background: var(--brand-fill); color: var(--brand); font-weight: 700; font-size: 13px;
+    }
+    .phead h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .detail__body { min-height: 0; overflow: auto; padding: 14px 16px 18px; }
+    .story { margin: 10px 0 14px; line-height: 1.5; font-size: 13px; }
+    dl { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; margin: 0 0 14px; font-size: 13px; }
+    dt { color: var(--page-muted); }
+    dd { margin: 0; }
+    .note { margin: 0 0 14px; color: var(--page-muted); font-size: 13px; line-height: 1.5; }
+    .quote { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--page-bg); font-size: 13px; }
+    .quote b { display: block; font-size: 12px; margin-bottom: 2px; }
+    details { border-top: 1px solid var(--page-line); }
+    summary { padding: 10px 16px; cursor: pointer; font-size: 12px; color: var(--page-muted); }
+    pre { margin: 0; padding: 0 16px 12px; white-space: pre-wrap; font: 12px/1.4 ui-monospace, monospace; color: var(--page-muted); }
+    @media (max-width: 980px) {
+      .frame { grid-template-columns: 1fr; overflow: auto; }
+      .dock { grid-template-columns: 1fr; }
+      .rail { border-right: 0; border-bottom: 1px solid var(--rail-line); max-height: 240px; }
+      .studio { height: auto; min-height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio">
+    <header class="app-header">
+      <img class="logo" src="/logo-roizor.svg" alt="ROIzor" />
+      <span class="sep"></span>
+      <div class="usecase">
+        <strong>ShelfGuard</strong>
+        <span class="chip none">Statement 3</span>
+      </div>
+      <div class="header-end">
+        <p id="status" class="muted small">Loading the ledger…</p>
+        <form id="runform">
+          <label class="seed">Seed
+            <input id="seed" type="number" min="0" max="1000000" value="7" required />
+          </label>
+        </form>
+        <button class="go" id="run" type="submit" form="runform">Run</button>
+      </div>
+    </header>
+    <div class="frame">
+      <div class="dock">
+        <nav class="rail" id="cases" aria-label="Cases"></nav>
+        <div class="work">
+          <div class="stats" id="counts"></div>
+          <section class="ask" id="ask">
+            <div class="modes">
+              <button type="button" id="mode-ask" aria-pressed="true">Ask PromoPe</button>
+              <button type="button" id="mode-inspect" aria-pressed="false">Inspect PromoPe</button>
+            </div>
+            <form id="askform">
+              <input id="question" placeholder="Top stores where compliance is not met" />
+              <button class="go" type="submit">Ask</button>
+            </form>
+            <div id="answer" class="muted small">Business questions go to Ask PromoPe. How the solution is built goes to Inspect PromoPe.</div>
+          </section>
+          <section class="sheet">
+            <div class="listhead">
+              <input id="q" placeholder="Search a line, a deal, or the note" />
+            </div>
+            <div class="rows">
+              <table>
+                <thead><tr><th>Line</th><th>What happened</th><th>Taken</th></tr></thead>
+                <tbody id="rows"><tr><td colspan="3" class="muted">Loading lines…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button id="prev" type="button">Previous</button>
+              <span id="page"></span>
+              <button id="next" type="button">Next</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <aside class="detail" id="detail">
+        <div class="detail__body"><p class="muted">Loading a deduction…</p></div>
+      </aside>
+    </div>
+  </div>
+  <script>
+    const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(n || 0);
+    const where = { auto_filed: "Filed", analyst: "Needs a person", none: "Left alone" };
+    const happened = {
+      wrong_stores: "Wrong shop",
+      duplicate: "Charged twice",
+      outside_dates: "Outside the dates",
+      below_compliance: "Offer not kept",
+      over_fee: "Took too much",
+      insufficient_evidence: "Too few visits",
+      no_agreement: "No such deal",
+      valid: "Earned",
+    };
+    const sourceName = { agreements: "Agreement", visits: "Visit", deductions: "Earlier line" };
+    const short = {
+      wrong_stores_filed: "Wrong shop",
+      wrong_stores_analyst: "Wrong shop, too large",
+      duplicate: "Charged twice",
+      outside_dates: "Outside the dates",
+      insufficient: "Too few visits",
+      compliance: "Offer not kept",
+      two_extra: "Two deals, extra",
+      two_earned: "Two deals, earned",
+      over_fee_analyst: "Extra, too large",
+      no_agreement: "No such deal",
+      valid: "Earned",
+    };
+    const pageSize = 12;
+    let selected = null;
+    let activeCase = "";
+    let activeRoute = "";
+    let requestId = 0;
+    let searchTimer = null;
+    let watching = false;
+    let previous = null;
+    let pageRows = [];
+    let page = 0;
+
+    function label(row) { return happened[row.reason] || happened[row.finding] || row.reason || row.finding; }
+    function tag(route) { return `<span class="chip ${route}">${where[route] || route}</span>`; }
+
+    async function loadOverview() {
+      const data = await (await fetch("/api/overview", { cache: "no-store" })).json();
+      const seedBox = document.getElementById("seed");
+      if (document.activeElement !== seedBox && data.seed != null) seedBox.value = data.seed;
+      const moved = previous && data.sample && previous.seed !== data.seed;
+      if (data.sample) {
+        document.getElementById("status").textContent = moved
+          ? `${previous.sample.deduction_id} was ${money(previous.sample.amount)} on seed ${previous.seed}. It is ${money(data.sample.amount)} on seed ${data.seed}.`
+          : `Seed ${data.seed}. ${data.sample.deduction_id} took ${money(data.sample.amount)}.`;
+        previous = { seed: data.seed, filed_inr: data.filed_inr, sample: data.sample };
+      }
+      if (!data.scored) {
+        document.getElementById("status").textContent = "Type a seed and press Run.";
+        document.getElementById("counts").innerHTML = "";
+        document.getElementById("cases").innerHTML = "";
+        return;
+      }
+      const cards = [
+        ["auto_filed", data.filed, "Filed", money(data.filed_inr)],
+        ["analyst", data.analyst, "Needs a person", "Review these"],
+        ["none", data.valid, "Earned", "Left alone"],
+      ];
+      document.getElementById("counts").innerHTML = cards.map(([route, count, title, sub]) =>
+        `<button type="button" data-route="${route}" aria-pressed="${activeRoute === route}"><b class="stat__value">${count}</b><span class="muted small">${title}</span><div class="small">${sub}</div></button>`
+      ).join("");
+      document.querySelectorAll("#counts button").forEach((button) => {
+        button.onclick = () => {
+          activeRoute = button.dataset.route === activeRoute ? "" : button.dataset.route;
+          activeCase = "";
+          page = 0;
+          selected = null;
+          loadOverview();
+          loadRows();
+        };
+      });
+      const items = [{ key: "", title: "All lines", deduction_id: String(data.deductions) }].concat(
+        data.cases.map((item) => ({ ...item, title: short[item.key] || item.title }))
+      );
+      document.getElementById("cases").innerHTML =
+        `<div class="rail__group">Cases</div>` +
+        items.map((item) =>
+          `<button type="button" data-key="${item.key}" aria-current="${item.key === activeCase ? "page" : "false"}" ${item.key && !item.deduction_id ? "disabled" : ""}>
+            <span>${item.title}</span><small>${item.deduction_id || ""}</small>
+          </button>`
+        ).join("");
+      document.querySelectorAll("#cases button").forEach((button) => {
+        button.onclick = () => {
+          activeCase = button.dataset.key;
+          activeRoute = "";
+          page = 0;
+          selected = null;
+          loadOverview();
+          loadRows();
+        };
+      });
+    }
+
+    function paintPage() {
+      const start = page * pageSize;
+      const visible = pageRows.slice(start, start + pageSize);
+      document.getElementById("rows").innerHTML = visible.map((row) => `
+        <tr data-id="${row.deduction_id}" aria-current="${row.deduction_id === selected}">
+          <td><b>${row.deduction_id}</b> <span class="muted small">${(row.agreement_ids || []).join(", ") || "—"}</span></td>
+          <td>${label(row)} ${tag(row.route)}</td>
+          <td>${money(row.amount)}</td>
+        </tr>`).join("") || `<tr><td colspan="3" class="muted">Nothing matches. Clear the search or pick All lines.</td></tr>`;
+      document.querySelectorAll("#rows tr[data-id]").forEach((tr) => { tr.onclick = () => show(tr.dataset.id); });
+      const last = Math.min(start + pageSize, pageRows.length);
+      document.getElementById("page").textContent = pageRows.length ? `${start + 1}–${last} of ${pageRows.length}` : "Nothing matches";
+      document.getElementById("prev").disabled = page === 0;
+      document.getElementById("next").disabled = !pageRows.length || last >= pageRows.length;
+      if (!pageRows.length) {
+        selected = null;
+        document.getElementById("detail").innerHTML = `<div class="detail__body"><p class="muted">Nothing matches. Clear the search or pick All lines.</p></div>`;
+      } else if (!visible.some((row) => row.deduction_id === selected)) {
+        show(visible[0].deduction_id);
+      }
+    }
+
+    async function loadRows() {
+      const id = ++requestId;
+      const params = new URLSearchParams();
+      const q = document.getElementById("q").value;
+      if (q) params.set("q", q);
+      if (activeCase) params.set("case", activeCase);
+      if (activeRoute) params.set("route", activeRoute);
+      const rows = await (await fetch("/api/deductions?" + params, { cache: "no-store" })).json();
+      if (id !== requestId) return;
+      pageRows = rows;
+      if (page >= Math.max(1, Math.ceil(pageRows.length / pageSize))) page = 0;
+      paintPage();
+    }
+
+    async function show(id) {
+      selected = id;
+      document.querySelectorAll("#rows tr").forEach((tr) => tr.setAttribute("aria-current", tr.dataset.id === id ? "true" : "false"));
+      const row = await (await fetch("/api/deductions/" + id, { cache: "no-store" })).json();
+      if (selected !== id) return;
+      const evidence = (row.evidence || []).map((item) =>
+        `<div class="quote"><b>${sourceName[item.source] || item.source} ${item.id}</b>${item.quote || ""}</div>`
+      ).join("") || `<p class="muted small">No evidence cited. A person has to look.</p>`;
+      document.getElementById("detail").innerHTML = `
+        <div class="phead">
+          <div class="phead__tile">D</div>
+          <div>
+            <h2>${row.deduction_id}</h2>
+            <p class="small">${tag(row.route)} ${label(row)}</p>
+          </div>
+        </div>
+        <div class="detail__body">
+          <p class="story">${row.story}</p>
+          <dl>
+            <dt>Taken</dt><dd>${money(row.amount)} on ${row.date}</dd>
+            <dt>Dispute</dt><dd>${money(row.disputable_amount)}</dd>
+            <dt>Period</dt><dd>${row.period_start} to ${row.period_end}</dd>
+            <dt>Shops</dt><dd>${row.stores_cited || "—"}</dd>
+            <dt>Weekly sales</dt><dd>${row.sales_units || 0} units in those shops. ${row.sales_note || ""}</dd>
+            <dt>Invoice</dt><dd>${row.invoice_id}</dd>
+          </dl>
+          <p class="note">${row.reference_text}</p>
+          <h3 class="small muted">Evidence</h3>
+          ${evidence}
+        </div>
+        <details>
+          <summary>Run log</summary>
+          <pre id="log"></pre>
+        </details>`;
+      const log = document.getElementById("log");
+      if (log && window.__runLog) log.textContent = window.__runLog;
+    }
+
+    document.getElementById("q").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { page = 0; selected = null; loadRows(); }, 150);
+    });
+    document.getElementById("prev").onclick = () => { if (page > 0) { page -= 1; paintPage(); } };
+    document.getElementById("next").onclick = () => {
+      if ((page + 1) * pageSize < pageRows.length) { page += 1; paintPage(); }
+    };
+
+    function paintJob(job) {
+      const labels = { generating: "Writing a new dataset…", running: "Deciding all 600 lines…", error: job.error || "The run failed." };
+      if (labels[job.state]) document.getElementById("status").textContent = labels[job.state];
+      window.__runLog = (job.log || []).join("\n");
+      const log = document.getElementById("log");
+      if (log) log.textContent = window.__runLog;
+      const running = job.state === "generating" || job.state === "running";
+      document.getElementById("run").disabled = running;
+      document.getElementById("run").textContent = running ? "Running" : "Run";
+    }
+
+    async function poll() {
+      const job = await (await fetch("/api/job", { cache: "no-store" })).json();
+      paintJob(job);
+      if (job.state === "generating" || job.state === "running") {
+        watching = true;
+        setTimeout(poll, 800);
+        return;
+      }
+      if (job.state === "error") { watching = false; return; }
+      if (job.state === "done" && watching) {
+        watching = false;
+        selected = null;
+        activeCase = "";
+        activeRoute = "";
+        page = 0;
+        await loadOverview();
+        await loadRows();
+      }
+    }
+
+    document.getElementById("runform").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const seed = document.getElementById("seed").value;
+      document.getElementById("run").disabled = true;
+      document.getElementById("run").textContent = "Running";
+      document.getElementById("status").textContent = "Starting seed " + seed + "…";
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seed: Number(seed) }),
+      });
+      const job = await response.json();
+      if (!response.ok) {
+        document.getElementById("status").textContent = job.error || "Could not start.";
+        document.getElementById("run").disabled = false;
+        document.getElementById("run").textContent = "Run";
+        return;
+      }
+      watching = true;
+      paintJob(job);
+      poll();
+    });
+
+    let askMode = "ask";
+    document.getElementById("mode-ask").onclick = () => setMode("ask");
+    document.getElementById("mode-inspect").onclick = () => setMode("inspect");
+    function setMode(mode) {
+      askMode = mode;
+      document.getElementById("mode-ask").setAttribute("aria-pressed", mode === "ask");
+      document.getElementById("mode-inspect").setAttribute("aria-pressed", mode === "inspect");
+      document.getElementById("question").placeholder = mode === "ask"
+        ? "Top stores where compliance is not met"
+        : "How is data quality looking";
+    }
+    document.getElementById("askform").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = document.getElementById("question").value.trim();
+      const box = document.getElementById("answer");
+      box.textContent = "Looking…";
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: askMode, question }),
+      });
+      const data = await response.json();
+      const rows = (data.rows || []).slice(0, 8);
+      const table = rows.length
+        ? `<table class="mini">${rows.map((row) => `<tr>${Object.values(row).map((value) => `<td>${value}</td>`).join("")}</tr>`).join("")}</table>`
+        : "";
+      const max = Math.max(1, ...rows.map((row) => Number(row.units || row.visits || row.out_of_stock_visits || row.partial_inr || 0)));
+      const bars = rows.some((row) => row.units !== undefined || row.visits !== undefined || row.out_of_stock_visits !== undefined)
+        ? rows.map((row) => {
+            const value = Number(row.units || row.visits || row.out_of_stock_visits || 0);
+            const name = row.store_id || row.retailer_id || "";
+            return `<div class="barline"><span>${name}</span><span class="bar" style="width:${Math.max(4, value / max * 100)}%"></span></div>`;
+          }).join("")
+        : "";
+      box.innerHTML = `<strong>${data.title || ""}</strong><p>${data.text || ""}</p>${bars}${table}<p class="muted small">${data.tool || ""} · ${data.latency_ms} ms · model calls ${data.model_calls}${data.cached ? " · cached" : ""}</p>`;
+    });
+
+    loadOverview().then(loadRows);
+  </script>
+</body>
+</html>

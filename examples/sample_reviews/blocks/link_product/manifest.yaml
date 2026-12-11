@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: link_product
+version: 1.0.0
+description: Adds product name, category and supplier to each review, from raw.products and raw.suppliers.
+use_when:
+  - Later steps need to group reviews by product, category or supplier.
+not_for:
+  - Matching free-text product mentions; reviews must carry a product_id.
+inputs:
+  - name: reviews
+    type: list[TaggedReview]
+outputs:
+  - name: reviews
+    type: list[LinkedReview]
+  - name: unlinked
+    type: list[review_id]
+    description: Reviews whose product_id is unknown (dropped, and recorded).
+data_needed:
+  - raw.products (product_id, name, category, supplier_id)
+  - raw.suppliers (supplier_id, name)
+writes: []
+needs_approval: false
+settings: {}
+use_case_types:
+  - analytics_automation
+  - decision_intelligence

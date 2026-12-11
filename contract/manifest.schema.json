@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "PortSpec": {
+      "additionalProperties": false,
+      "description": "One input or output field of a block.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "description": "Plain description of the type, e.g. list[Review]",
+          "title": "Type",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "PortSpec",
+      "type": "object"
+    },
+    "SettingSpec": {
+      "additionalProperties": false,
+      "description": "One setting a use case may change, with its default.",
+      "properties": {
+        "default": {
+          "title": "Default"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "title": "SettingSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a block does, what it needs, and what it changes.",
+  "properties": {
+    "name": {
+      "description": "Same as the folder",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "use_when": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Use When",
+      "type": "array"
+    },
+    "not_for": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Not For",
+      "type": "array"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/PortSpec"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/PortSpec"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "data_needed": {
+      "description": "Tables, files or graph parts it reads",
+      "items": {
+        "type": "string"
+      },
+      "title": "Data Needed",
+      "type": "array"
+    },
+    "writes": {
+      "description": "What it changes; empty if read-only",
+      "items": {
+        "type": "string"
+      },
+      "title": "Writes",
+      "type": "array"
+    },
+    "needs_approval": {
+      "title": "Needs Approval",
+      "type": "boolean"
+    },
+    "settings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SettingSpec"
+      },
+      "title": "Settings",
+      "type": "object"
+    },
+    "use_case_types": {
+      "items": {
+        "enum": [
+          "analytics_automation",
+          "decision_intelligence",
+          "process_automation",
+          "process_optimization"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Use Case Types",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "description",
+    "use_when",
+    "not_for",
+    "inputs",
+    "outputs",
+    "data_needed",
+    "writes",
+    "needs_approval",
+    "use_case_types"
+  ],
+  "title": "Block manifest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

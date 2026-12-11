@@ -1,0 +1,29 @@
+# Desk rules. Change these without editing the finding code.
+# The scored run still reads auto_file_limit_inr from data/out/meta.json,
+# which the generator writes. This file is what Ask PromoPe and Inspect PromoPe use,
+# and what the data-quality gate reads.
+
+auto_file_limit_inr: 200000
+match_method: normalized
+guard_references: true
+
+# false means every row is allowed through. true sends a bad row to REVIEW DATA
+# instead of an automatic filing. Default is allow all.
+data_quality_gate: false
+
+# A base agreement is incomplete unless every key is present.
+# An amendment only has to name the agreement and the terms it changes.
+required_agreement_fields:
+  - agreement_id
+  - retailer_id
+  - promo_code
+  - mechanic
+  - start_date
+  - end_date
+  - monthly_fee_inr
+  - compliance_threshold_pct
+  - stores
+
+# How many non-valid lines the proof agent may recheck when a model is attached.
+llm_case_cap: 12
+llm_step_cap: 6

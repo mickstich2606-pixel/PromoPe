@@ -1,0 +1,291 @@
+/*
+ * ROIzor theme tokens: every colour the app sets lives here, and only here.
+ *
+ * Two sets, one per theme: `:root` is light, `:root.dark` is the ROIzor dark palette. The theme toggle
+ * (class="dark" on <html>) swaps between them and nothing else. Below the sets, the mapping hands the tokens to
+ * affectUI: its --aui-* theme tokens, plus the few colours affectUI keeps in each component's own variables.
+ * The mapping has no colours of its own, so it is the same in both themes.
+ *
+ * Rules: purple is for actions, selection and AI only; gold is for value and "needed" only. Every text pair is at
+ * least 4.5:1, and focus rings, borders, wires and ports at least 3:1, in both themes.
+ */
+
+/* ---------- Light ---------- */
+:root {
+  /* Type: Inter, bundled with the app (@fontsource-variable/inter, imported in src/main.tsx), so it looks the same on
+     every machine; the system font only while it loads */
+  /* Corners. Panels, the canvas and cards 12px; controls (buttons, fields) 10px from affectUI. A card's gray tray
+     adds its 4px padding (16px), so the white section inside sits concentric with it */
+  --aui-radius-lg: 12px;
+  --aui-font: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+
+  /* affectUI theme tokens: muted text, placeholders and the accent pass AA on every light surface */
+  --aui-muted: #6b6878;
+  --aui-placeholder: #6f6c7a;
+  --aui-blue: #5c0099;
+  --aui-focus: #5c0099;           /* focus rings: brand purple, 8.8:1 or more on every light surface */
+
+  /* Page surfaces and lines (affectUI's own defaults where a token isn't set) */
+  --page-bg: var(--aui-subtle, #f7f7f7);
+  --page-surface: var(--aui-surface, #ffffff);
+  --page-app: var(--page-surface);
+  --page-line: var(--aui-border, #ececec);
+  --page-ink: var(--aui-ink, #171717);
+  --page-muted: var(--aui-muted, #6b6b6b);
+  --page-dot: var(--aui-border-strong, #d9d9d9);
+  --page-edge: #8a8695;           /* wires and ports: 3.3:1 on the canvas */
+  --canvas-dot: #dddae2;          /* the canvas dot grid */
+  --page-edge-active: var(--aui-ink, #171717);
+  --page-edge-fail: var(--aui-red, #e5484d);
+  --page-focus: var(--aui-focus, #3b82f6);
+
+  /* Brand */
+  --brand: #5c0099;
+  --brand-select: #5c0099;
+  --brand-fill: rgba(92, 0, 153, 0.08);
+  --brand-tint: rgba(92, 0, 153, 0.09);
+  --gold: #fdc500;
+  --on-gold: #1b1530;
+  --logo: url("/logo-roizor.svg");
+
+  /* Status, for runs, checks and the lifecycle */
+  --run-ok: #17723f;
+  --run-err: #c4320a;
+  --run-info: #2456d6;
+  --run-ai: #8a35d6;
+
+  /* Chips */
+  --chip-ok-fg: #166534;
+  --chip-ok-bg: #e9f6ed;
+  --chip-gold-fg: #935f00;
+  --chip-gold-bg: #fdf0d0;
+  --chip-ai-fg: #5c0099;
+  --chip-ai-bg: #f4ebfd;
+  --chip-neutral-fg: #616161;
+  --chip-neutral-bg: #f0f0f0;
+  --chip-kind-fg: #6f6c7a;
+  --chip-kind-bg: #f4f4f5;
+  --chip-skipped-fg: #6f6c7a;      /* a skipped step's status: 4.9:1 */
+  --chip-skipped-bg: #f4f4f5;
+  --chip-count-danger-fg: #b91c1c; /* a tab count that means trouble (Errors): 5.9:1 */
+  --chip-count-danger-bg: #fef2f2;
+
+  /* Block icon tiles: neutral, so colour on the canvas means AI (purple), run status (green/red) or input
+     needed (gold) */
+  --tile-neutral-fg: #171717;
+  --tile-neutral-bg: #f4f4f5;
+
+  /* Primary buttons */
+  --btn-primary: #5c0099;
+  --btn-primary-hover-top: #6b12ad;
+  --btn-primary-hover-bottom: #540090;
+  --btn-primary-edge-top: #8a45c2;
+  --btn-primary-edge-bottom: #45007a;
+  --btn-primary-ring: #3d0066;
+  --btn-on-primary: #ffffff;
+  --btn-primary-shine: rgba(255, 255, 255, 0.9);
+
+  /* Cards on the canvas: a soft drop shadow in light */
+  --card-tray: #f0f0f0;
+  --details-bg: #f3f2f5;          /* a soft gray for chips, small wells and hovers on white panels */
+  --card-tray-selected: #e6e6e6;
+  /* A block's 1px edge, so its grey tray doesn't merge into the grey canvas (1.38:1 on the canvas, as dark's edge is),
+     then its soft shadow */
+  --card-lift: 0 0 0 1px #e4e1e9, 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px -2px rgba(16, 24, 40, 0.10);
+  --card-lift-hover: 0 0 0 1px #d6d3dc, 0 2px 4px rgba(16, 24, 40, 0.08), 0 10px 24px -6px rgba(16, 24, 40, 0.16);
+  --pop-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.12);
+  --pop-shadow-lg: 0 8px 32px -8px rgba(0, 0, 0, 0.24);
+
+  /* Text fields: the edge they take on focus */
+  --field-focus: #5c0099;
+
+  /* Code blocks (the run panel's payload): strings, 6.1:1 on white */
+  --code-str: #2e6b60;
+
+  /* Alerts: a step that can't run yet (gold, as for anything still needed) */
+  --alert-warn-bg: #fdf6e0;
+  --alert-warn-line: #f2d98c;
+  --alert-warn-edge: #b07d00;     /* 3.6:1 on the panel */
+  --alert-warn-icon: #935f00;
+  /* Attention: a report part the flow can't produce yet (gold accent ink on a gold wash) */
+  --attn-fg: #935f00;
+  --attn-bg: #fdf0d0;
+
+  /* Mono data tags, avatar initials */
+  --mono-ink: #5c5964;
+  /* The navigation rail: a light brand tint, set apart from the white panels. Labels 13.9:1, muted labels 5.6:1;
+     the current place in purple on a deeper tint (8.0:1), with a purple bar on its edge */
+  --rail-bg: #f5f0fa;
+  --rail-ink: #2a1f38;
+  --rail-muted: #655c73;
+  --rail-line: #e4d9ef;
+  --stepper-current-bg: var(--brand);
+  --rail-active-bg: #eadcf8;
+  --rail-active-hover: #e2cff5;
+  --rail-active-fg: var(--brand);
+  --avatar-fg-l: 30%;
+
+  /* Onboarding: each kind's tile */
+  --tile-analytics-bg: #eaf1ff;
+  --tile-analytics-fg: #2456d6;
+  --tile-decision-bg: #f4ebfd;
+  --tile-decision-fg: #8a35d6;
+  --tile-automation-bg: #e6f6ed;
+  --tile-automation-fg: #1e8a4f;
+  --tile-optimization-bg: #fff1e0;
+  --tile-optimization-fg: #b25e00;
+}
+
+/* ---------- Dark: ink-derived surfaces with a warm purple cast; purple flips light, gold stays gold ---------- */
+:root.dark {
+  color-scheme: dark;
+
+  /* affectUI theme tokens */
+  --aui-subtle: #17131f;          /* canvas */
+  --aui-surface: #1e1927;         /* cards */
+  --aui-border: #332c40;
+  --aui-border-strong: #4a4158;
+  --aui-shadow-card: 0 0 0 1px #332c40; /* borders, not shadows, for elevation */
+  --aui-ink: #f2eff7;
+  --aui-muted: #a49fb2;
+  --aui-placeholder: #958fa4;
+  --aui-blue: #c9a2f0;
+  --aui-focus: #c9a2f0;
+  --aui-primary: #c9a2f0;
+  --aui-on-primary: #141019;
+  --aui-success: #4ade80;
+  --aui-success-soft: #15271c;
+  --aui-danger: #f87171;
+  --aui-danger-soft: #321a1a;
+  --aui-red: #f87171;
+  --aui-warning: #fdc500;
+  --aui-warning-soft: #3a2e14;
+
+  /* Page */
+  --page-app: #141019;            /* behind the panels */
+  --page-surface: #241e30;        /* panels and docks */
+  --page-dot: #2a2435;
+  --canvas-dot: #2a2435;          /* the canvas dot grid */
+  --page-edge: #6e6580;           /* wires and ports: 3.3:1 on the canvas */
+
+  /* Brand */
+  --brand-select: #c9a2f0;
+  --logo: url("/logo-roizor-dark.svg");  /* the wordmark in lavender */
+  --brand-fill: rgba(201, 162, 240, 0.12);
+  --brand-tint: rgba(201, 162, 240, 0.14);
+
+  /* Status */
+  --run-ok: #4ade80;
+  --run-err: #f87171;
+  --run-info: #8ab4ff;
+  --run-ai: #c9a2f5;
+
+  /* Chips */
+  --chip-ok-fg: #4ade80;
+  --chip-ok-bg: #15271c;
+  --chip-gold-fg: #fdc500;
+  --chip-gold-bg: #3a2e14;
+  --chip-ai-fg: #c9a2f0;
+  --chip-ai-bg: #2e2140;
+  --chip-neutral-fg: #a49fb2;
+  --chip-neutral-bg: #262033;
+  --chip-kind-fg: #a49fb2;
+  --chip-kind-bg: #262033;
+  --chip-skipped-fg: #a39fb1;
+  --chip-skipped-bg: #252032;
+  --chip-count-danger-fg: #f87171;
+  --chip-count-danger-bg: #321a1a;
+
+  --tile-neutral-fg: #b4b0bf;
+  --tile-neutral-bg: #252032;
+
+  /* Primary buttons: a brighter purple, white text at 7.2:1 */
+  --btn-primary: #7a22cc;
+  --btn-primary-hover-top: #8a35d9;
+  --btn-primary-hover-bottom: #7120bd;
+  --btn-primary-edge-top: #9a55dd;
+  --btn-primary-edge-bottom: #5c0099;
+  --btn-primary-ring: #141019;
+
+  /* Cards: a 1px border instead of a shadow */
+  --card-tray: #241e30;
+  --details-bg: #1b1624;          /* chips, small wells and hovers, a step below the panel */
+  --card-tray-selected: #2c2539;
+  --card-lift: 0 0 0 1px #332c40;
+  --card-lift-hover: 0 0 0 1px #4a4158;
+
+  --field-focus: #c9a2f0;
+
+  --alert-warn-bg: #2e2514;
+  --alert-warn-line: #4f3f1a;
+  --alert-warn-edge: #fdc500;
+  --alert-warn-icon: #fdc500;
+  --attn-fg: #f4c744;
+  --attn-bg: #382e18;
+
+  --mono-ink: #b5b0c0;
+  /* The rail: a deep purple ink, a step below the panels. Labels 14.6:1, muted 7.1:1, the current place 6.1:1 */
+  --rail-bg: #1c1427;
+  --rail-ink: #ece6f5;
+  --rail-muted: #a99fbb;
+  --rail-line: #33284a;
+  --stepper-current-bg: #7a22cc;
+  --rail-active-bg: #34264a;
+  --rail-active-hover: #3d2d56;
+  --rail-active-fg: var(--brand-select);
+  --avatar-fg-l: 80%;
+
+  --tile-analytics-bg: rgba(138, 180, 255, 0.12);
+  --tile-analytics-fg: #8ab4ff;
+  --tile-decision-bg: rgba(201, 162, 245, 0.12);
+  --tile-decision-fg: #c9a2f5;
+  --tile-automation-bg: rgba(95, 200, 138, 0.12);
+  --tile-automation-fg: #5fc88a;
+  --tile-optimization-bg: rgba(255, 179, 92, 0.12);
+  --tile-optimization-fg: #ffb35c;
+}
+
+/* ---------- Mapping: the tokens into affectUI's component variables (no colours here) ---------- */
+:root .ui-bdg {
+  --ui-bdg-success-fg: var(--chip-ok-fg);
+  --ui-bdg-success-bg: var(--chip-ok-bg);
+  --ui-bdg-warning-fg: var(--chip-gold-fg);
+  --ui-bdg-warning-bg: var(--chip-gold-bg);
+  --ui-bdg-purple-fg: var(--chip-ai-fg);
+  --ui-bdg-purple-bg: var(--chip-ai-bg);
+  --ui-bdg-neutral-fg: var(--chip-neutral-fg);
+  --ui-bdg-neutral-bg: var(--chip-neutral-bg);
+}
+/* A step's kind label (Automated, Trigger) is neutral: gold means input needed, and blue would compete with purple */
+:root .ui-bdg.kind-chip:is([data-tone="info"], [data-tone="warning"]) { --bg: var(--chip-kind-bg); --fg: var(--chip-kind-fg); }
+/* Block icon tiles are neutral too, except AI (purple) and the trigger's one gold accent */
+:root .ui-bdg.kind-tile:not([data-tone="purple"], [data-tone="warning"]) { --bg: var(--tile-neutral-bg); --fg: var(--tile-neutral-fg); }
+/* On the details' gray well a neutral tile is white, edged, so it doesn't vanish into the well */
+/* A skipped step's status */
+:root .ui-bdg.status-skipped { --bg: var(--chip-skipped-bg); --fg: var(--chip-skipped-fg); --dot: var(--chip-skipped-fg); }
+/* Code strings: light only (dark keeps affectUI's own) */
+:root:not(.dark) .ui-code { --ui-code-str: var(--code-str); }
+
+:root .ui-button[data-variant="primary"] {
+  --ui-btn-on-ink: var(--btn-on-primary);
+  --ui-btn-dark-top: var(--btn-primary);
+  --ui-btn-dark-bottom: var(--btn-primary);
+  --ui-btn-dark-hover-top: var(--btn-primary-hover-top);
+  --ui-btn-dark-hover-bottom: var(--btn-primary-hover-bottom);
+  --ui-btn-edge-top: var(--btn-primary-edge-top);
+  --ui-btn-edge-mid: var(--btn-primary);
+  --ui-btn-edge-bottom: var(--btn-primary-edge-bottom);
+  --ui-btn-ring: var(--btn-primary-ring);
+  --ui-btn-shine-on-ink: var(--btn-primary-shine);
+}
+
+:root .ui-crd { --ui-crd-tray: var(--card-tray); --ui-crd-tray-selected: var(--card-tray-selected); }
+:root .ui-avt { --ui-avt-fg-l: var(--avatar-fg-l); }
+:root .ui-tf { --ui-tf-edge-focus: var(--field-focus); }
+:root .ui-ta { --ui-ta-edge-focus: var(--field-focus); }
+:root .ui-tag { --ui-tag-edge-focus: var(--field-focus); }
+
+/* Anything focusable without a ring of its own gets the theme's, not the browser's default (which can vanish on
+   dark). Zero specificity, so every component's own ring still wins */
+:where(:focus-visible) { outline: 2px solid var(--page-focus); outline-offset: 2px; }

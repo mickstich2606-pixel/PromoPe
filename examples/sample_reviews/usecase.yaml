@@ -1,0 +1,47 @@
+# Spot product problems from customer reviews.
+# Analytics automation: it reads and reports; the only write is the report file.
+name: spot_product_problems
+statement: 0                         # the sample is not one of the event's statements
+description: Find products whose complaints are rising because the product is faulty.
+
+# Paths are relative to the repo root. --data-dir on the command line overrides data_dir.
+blocks_dir: examples/sample_reviews/blocks
+data_dir: examples/sample_reviews/data/out
+graph: "{data_dir}/graph.json"
+outbox: examples/sample_reviews/outbox
+
+steps:
+  - id: reviews
+    block: read_reviews
+
+  - id: themes
+    block: tag_theme
+    settings: {method: model}          # keyword | model (falls back to keyword offline)
+    inputs: {reviews: $reviews.reviews}
+
+  - id: linked
+    block: link_product
+    inputs: {reviews: $themes.tagged}
+
+  - id: flags
+    block: flag_rising_complaints
+    inputs: {reviews: $linked.reviews}
+
+  - id: evidence
+    block: check_evidence
+    settings: {method: agent}          # agent | rules (falls back to rules offline)
+    inputs: {flags: $flags.flags, reviews: $linked.reviews}
+
+  - id: ok_to_write
+    type: approval
+    message: Write the weekly summary to the outbox?
+
+  - id: summary
+    block: weekly_summary
+    inputs: {findings: $evidence.findings, theme_counts: $themes.counts}
+
+# What goes into results.json (make sample-eval): record type -> a list output.
+# Each record carries the answer key's id field, the predicted fields and evidence.
+results:
+  reviews: $themes.results           # review_id, theme, evidence
+  products: $evidence.results        # product_id, problem, verdict, evidence

@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: load_sources
+version: 1.0.0
+description: >
+  Copies deductions, visits, and weekly sales from the raw files into clean
+  tables the later blocks query.
+use_when:
+  - The run is starting and the spreadsheets need to become working tables.
+not_for:
+  - Reading agreement text. That is read_agreements.
+inputs: []
+outputs:
+  - name: deductions
+    type: int
+  - name: visits
+    type: int
+  - name: sales
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - raw.deductions
+  - raw.visits
+  - raw.sales_weekly
+writes:
+  - clean.deductions
+  - clean.visits
+  - clean.sales_weekly
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation

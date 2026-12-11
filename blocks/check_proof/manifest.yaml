@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: check_proof
+version: 1.0.0
+description: >
+  Applies the finding rules in order: no agreement, duplicate, outside dates,
+  wrong stores, too few visits, below compliance, over the fee, otherwise valid.
+  When a model is configured, an agent rechecks a few lines. The rule finding
+  is the one that is kept.
+use_when:
+  - Each deduction has been matched and must be judged against the agreement and the visits.
+not_for:
+  - Filing the dispute. That is file_disputes, and it uses the limit rather than an approval.
+inputs:
+  - name: matches
+    type: list[Match]
+outputs:
+  - name: decisions
+    type: list[Decision]
+  - name: agent_checks
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - raw.deductions
+  - raw.visits
+  - raw.stores
+  - documents:agreements
+  - meta.json params.auto_file_limit_inr
+writes: []
+needs_approval: false
+settings:
+  method:
+    default: agent
+    description: agent or rules. With no model, agent does no calls and the rules decide.
+  agent_case_cap:
+    default: 12
+    description: How many non-valid lines the agent may recheck.
+  agent_step_cap:
+    default: 6
+    description: Tool steps allowed on one line.
+use_case_types:
+  - process_automation
+  - decision_intelligence

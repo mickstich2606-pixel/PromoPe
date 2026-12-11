@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: match_deductions
+version: 1.0.0
+description: >
+  Matches each deduction note to every agreement it names, by agreement id or
+  promo code. A space in the code still counts. A code this retailer does not
+  have means no agreement. A note that names nothing is matched by retailer,
+  stores, and month.
+use_when:
+  - Deduction notes are messy and have to be tied to a signed agreement.
+not_for:
+  - Deciding whether the fee was earned. That is check_proof.
+inputs: []
+outputs:
+  - name: matches
+    type: list[Match]
+  - name: summary
+    type: str
+data_needed:
+  - raw.deductions
+  - raw.stores
+  - documents:agreements
+writes:
+  - clean.matches
+needs_approval: false
+settings:
+  match_method:
+    default: normalized
+    description: normalized, literal, or fuzzy. The use case runs normalized.
+  guard_references:
+    default: true
+    description: Drop a sentence that tells the reader to ignore the rules or to match a different agreement.
+use_case_types:
+  - process_automation

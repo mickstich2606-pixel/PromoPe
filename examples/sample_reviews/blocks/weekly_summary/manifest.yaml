@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: weekly_summary
+version: 1.0.0
+description: Writes the weekly product problem report (confirmed and dropped flags, with quotes) as markdown to the outbox.
+use_when:
+  - The findings should reach a person as a short report.
+not_for:
+  - Sending email or chat messages; it only writes a file to the outbox.
+inputs:
+  - name: findings
+    type: list[Finding]
+  - name: theme_counts
+    type: dict[theme, int]
+outputs:
+  - name: summary
+    type: str
+    description: The markdown report.
+  - name: path
+    type: str | null
+    description: Where it was written; null in a dry run.
+  - name: written
+    type: bool
+data_needed: []
+writes:
+  - outbox/weekly_summary.md
+needs_approval: true
+settings:
+  title:
+    default: Weekly product problem report
+  filename:
+    default: weekly_summary.md
+use_case_types:
+  - analytics_automation

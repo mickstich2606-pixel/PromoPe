@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../../contract/manifest.schema.json
+name: read_reviews
+version: 1.0.0
+description: Reads customer reviews (id, product, date, rating, text) from the raw schema.
+use_when:
+  - A use case starts from customer reviews already loaded into raw.reviews.
+not_for:
+  - Reviews that still need scraping or an API call; load them as a CSV first.
+inputs: []
+outputs:
+  - name: reviews
+    type: list[Review]
+    description: One row per review, oldest first.
+  - name: first_day
+    type: date | null
+  - name: last_day
+    type: date | null
+data_needed:
+  - raw.reviews (review_id, product_id, created_at, rating, text)
+writes: []
+needs_approval: false
+settings:
+  table:
+    default: raw.reviews
+    description: The raw table to read.
+  limit:
+    default: null
+    description: Read at most this many reviews (handy while developing).
+use_case_types:
+  - analytics_automation

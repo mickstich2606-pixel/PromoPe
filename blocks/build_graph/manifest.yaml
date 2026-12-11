@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../contract/manifest.schema.json
+name: build_graph
+version: 1.0.0
+description: >
+  Connects each store to its retailer and cluster, and each agreement to the
+  retailer, stores, and products it covers after amendments.
+use_when:
+  - A later step needs to walk from a retailer to its shops and agreements.
+not_for:
+  - Deciding a deduction. The links do not say whether the fee was earned.
+inputs: []
+outputs:
+  - name: links
+    type: int
+  - name: graph_nodes
+    type: int
+  - name: summary
+    type: str
+data_needed:
+  - raw.stores
+  - clean.agreements
+  - "graph.json when the generator wrote one; a missing file is fine"
+writes:
+  - kpi.links
+needs_approval: false
+settings: {}
+use_case_types:
+  - process_automation
