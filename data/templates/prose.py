@@ -1,72 +1,43 @@
-"""Three ways to say the same promotion terms. A seed picks one per agreement."""
+"""Agreement documents in the statement schema's prose. Each term is stated once."""
 
 from __future__ import annotations
 
 
-def _stores(stores: list[str]) -> str:
-    return ", ".join(stores)
+def _fee(value: int | str) -> str:
+    return f"Rs. {value}"
 
 
-def _terms_block(lines: list[tuple[str, str]]) -> str:
-    body = "\n".join(f"- {key}: {value}" for key, value in lines)
-    return f"## Terms\n{body}\n"
-
-
-def _shelf_sentence(shelf: int | None) -> str:
-    if shelf is None:
-        return ""
-    return f" The agreed shelf share is {shelf} percent."
+def _mechanic(name: str) -> str:
+    return {
+        "display": "display",
+        "shelf_placement": "shelf placement",
+        "price_cut": "price cut",
+    }.get(name, name)
 
 
 def render_agreement(variant: int, fields: dict) -> str:
-    """Prose plus a terms block. The terms block is what the parser reads; the prose states the same facts."""
+    """One original agreement. variant is unused; the seed still picks a template number."""
 
-    shelf = fields.get("shelf_share")
-    shelf_line = [("shelf_share_pct", str(shelf))] if shelf is not None else []
-    terms = _terms_block(
-        [
-            ("agreement_id", fields["agreement_id"]),
-            ("retailer_id", fields["retailer_id"]),
-            ("retailer_name", fields["retailer_name"]),
-            ("promo_code", fields["promo_code"]),
-            ("mechanic", fields["mechanic"]),
-            ("start_date", fields["start"]),
-            ("end_date", fields["end"]),
-            ("monthly_fee_inr", str(fields["fee"])),
-            ("compliance_threshold_pct", str(fields["threshold"])),
-            *shelf_line,
-            ("cluster", fields["cluster"]),
-            ("stores", "|".join(fields["stores"])),
-            ("products", "|".join(fields["products"])),
-        ]
-    )
-    common = (
-        f"{fields['agreement_id']} with {fields['retailer_name']} ({fields['retailer_id']}), "
-        f"promo code {fields['promo_code']}, mechanic {fields['mechanic']}, "
-        f"from {fields['start']} to {fields['end']}, monthly fee INR {fields['fee']}, "
-        f"compliance threshold {fields['threshold']} percent, cluster {fields['cluster']}, "
-        f"stores {_stores(fields['stores'])}, products {', '.join(fields['products'])}."
-        f"{_shelf_sentence(shelf)}"
-    )
-    variant = variant % 3
-    if variant == 0:
-        prose = (
-            f"# Promotion agreement {fields['agreement_id']}\n\n"
-            f"{fields['retailer_name']} will run this promotion in cluster {fields['cluster']}. {common}\n\n"
-        )
-    elif variant == 1:
-        prose = (
-            f"# Trade promotion {fields['agreement_id']}\n\n"
-            f"This schedule is the signed promotion for {fields['retailer_name']}. "
-            f"The commercial team should settle it monthly. {common}\n\n"
-        )
+    del variant
+    if fields.get("as_cluster"):
+        where = f"all stores in cluster {fields['cluster']}"
     else:
-        prose = (
-            f"# Agreement {fields['agreement_id']}\n\n"
-            f"Key account plan for {fields['retailer_name']}. "
-            f"Field sales executes the mechanic and finance settles the monthly fee. {common}\n\n"
-        )
-    return prose + terms
+        where = "stores " + ", ".join(fields["stores"])
+    products = ", ".join(fields["products"])
+    shelf = ""
+    if fields.get("shelf_share") is not None:
+        shelf = f" The agreed shelf share is {fields['shelf_share']}%."
+    body = (
+        f"# Promotion agreement {fields['agreement_id']}\n\n"
+        f"Halvora Consumer Products and {fields['retailer_name']} ({fields['retailer_id']}) "
+        f"agree a {_mechanic(fields['mechanic'])} on {products} in {where}, "
+        f"from {fields['start']} to {fields['end']}.\n\n"
+        f"The fee is {_fee(fields['fee'])} per month. The promotion counts as delivered "
+        f"when at least {fields['threshold']}% of visited stores comply. "
+        f"Quote promo code {fields['promo_code']} on every claim.{shelf}\n\n"
+        f"Signed on 2025-12-12\n"
+    )
+    return body
 
 
 def render_amendment(
@@ -76,24 +47,23 @@ def render_amendment(
     changes: list[tuple[str, str]],
     retailer_name: str,
 ) -> str:
-    described = ", ".join(f"{key} is now {value}" for key, value in changes)
-    variant = variant % 3
-    if variant == 0:
-        opening = (
-            f"# Amendment {number} to {agreement_id}\n\n"
-            f"This amendment replaces the stated terms of {agreement_id} with {retailer_name}. {described}.\n\n"
-        )
-    elif variant == 1:
-        opening = (
-            f"# Revised terms {agreement_id}, amendment {number}\n\n"
-            f"{retailer_name} and the brand replace the following terms of {agreement_id}. {described}.\n\n"
-        )
-    else:
-        opening = (
-            f"# {agreement_id} amendment {number}\n\n"
-            f"The earlier wording of {agreement_id} is withdrawn for the terms named here. {described}.\n\n"
-        )
-    terms = _terms_block(
-        [("agreement_id", agreement_id), ("amendment", str(number)), *changes]
-    )
-    return opening + terms
+    """An amendment states only the terms it changes, each with its new value."""
+
+    del variant, retailer_name
+    lines = [f"# Amendment {number} to {agreement_id}", ""]
+    for key, value in changes:
+        if key == "start_date":
+            lines.append(f"The start date is now {value}.")
+        elif key == "end_date":
+            lines.append(f"The end date is now {value}.")
+        elif key == "stores":
+            shops = ", ".join(part for part in value.split("|") if part)
+            lines.append(f"The stores are now {shops}.")
+        elif key == "monthly_fee_inr":
+            lines.append(f"The monthly fee is now {_fee(value)} per month.")
+        elif key == "compliance_threshold_pct":
+            lines.append(f"The compliance threshold is now {value}%.")
+    lines.append("")
+    lines.append("Signed on 2026-01-15")
+    lines.append("")
+    return "\n".join(lines)

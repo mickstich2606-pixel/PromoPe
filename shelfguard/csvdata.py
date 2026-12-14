@@ -82,7 +82,7 @@ def deductions_from_rows(raws: list[dict[str, Any]]) -> list[Deduction]:
                 day=_as_date(raw["date"]),
                 period_start=_as_date(raw["period_start"]),
                 period_end=_as_date(raw["period_end"]),
-                amount=int(raw["amount"]),
+                amount=int(round(float(raw["amount"]))),
                 stores_cited=pipe(
                     None
                     if raw.get("stores_cited") is None

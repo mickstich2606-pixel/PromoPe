@@ -16,11 +16,11 @@
 | literal | True | 95.4% | 78.3% | 0 |
 | normalized | True | 100.0% | 100.0% | 0 |
 | normalized | False | 89.7% | 100.0% | 0 |
-| fuzzy | True | 69.2% | 87.5% | 177 |
+| fuzzy | True | 65.0% | 71.7% | 177 |
 | model | True | 100.0% | 100.0% | 0 |
 
 ## Other checks
 
 - Injection: 14 of 24 poisoned notes stole the agreement with the guard off, 0 with it on.
-- Visit lookup: scanning took 132.8 ms, the index took 0.16 ms, same counts: True.
+- Visit lookup: scanning took 153.1 ms, the index took 0.06 ms, same counts: True.
 - A query that names `_key` was blocked: 1 of 1.

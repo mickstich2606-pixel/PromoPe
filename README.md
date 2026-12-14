@@ -1,7 +1,8 @@
 # Gradient starter
 
 This copy is statement 3, CPG. The use case is ShelfGuard: dispute promotion
-deductions that were not earned. Run it with `make data`, `make check`,
+deductions that were not earned. How the eight blocks decide a bill is in
+[docs/pipeline.md](docs/pipeline.md). Run it with `make data`, `make check`,
 `make eval`, and `make demo` from this folder. The worked sample under
 `examples/sample_reviews/` is still here as the pattern the blocks follow.
 

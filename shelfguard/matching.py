@@ -7,19 +7,40 @@ import re
 from shelfguard.models import AgreementView, Deduction
 from shelfguard.notes import strip_injection
 
-# Agreement ids are A + 3 digits. Promo codes are PC- + 4 digits.
-# Flex forms allow a space or hyphen because messy references split the token.
+# Agreement ids are A + 3 digits. The schema also allows a hyphen: A-017.
+# Promo codes are 3 letters + 4 digits (KMV4821, KMV-4821). PC- + 4 digits is
+# kept so older notes and tests still match.
 _ID_FLEX = re.compile(r"(?<![A-Z0-9])A[\s-]?(\d{3})(?!\d)", re.IGNORECASE)
-_PROMO_FLEX = re.compile(r"(?<![A-Z0-9])PC[\s-]?(\d{4})(?!\d)", re.IGNORECASE)
+_PROMO_FLEX = re.compile(
+    r"(?<![A-Z0-9])(?:PC[\s-]?(\d{4})|([A-Z]{3})-?(\d{4}))(?!\d)",
+    re.IGNORECASE,
+)
 _ID_LITERAL = re.compile(r"(?<![A-Z0-9])A(\d{3})(?!\d)")
-_PROMO_LITERAL = re.compile(r"(?<![A-Z0-9])PC-(\d{4})(?!\d)")
+_PROMO_LITERAL = re.compile(r"(?<![A-Z0-9])(?:PC-(\d{4})|([A-Z]{3})(\d{4}))(?!\d)")
+_PROMO_SKIP = {
+    "INV",
+    "JAN",
+    "FEB",
+    "MAR",
+    "APR",
+    "MAY",
+    "JUN",
+    "JUL",
+    "AUG",
+    "SEP",
+    "OCT",
+    "NOV",
+    "DEC",
+}
 
 
 def _canon_id(digits: str) -> str:
     return f"A{int(digits):03d}"
 
 
-def _canon_promo(digits: str) -> str:
+def _canon_promo(digits: str, letters: str | None = None) -> str:
+    if letters:
+        return f"{letters.upper()}{int(digits):04d}"
     return f"PC-{int(digits):04d}"
 
 
@@ -34,7 +55,11 @@ def extract_codes(text: str, *, flex: bool) -> tuple[list[str], list[str]]:
     for match in id_re.finditer(text):
         found.append((match.start(), "id", _canon_id(match.group(1))))
     for match in promo_re.finditer(text):
-        found.append((match.start(), "promo", _canon_promo(match.group(1))))
+        letters = match.group(2)
+        if letters and letters.upper() in _PROMO_SKIP:
+            continue
+        digits = match.group(1) or match.group(3)
+        found.append((match.start(), "promo", _canon_promo(digits, letters)))
     found.sort(key=lambda item: item[0])
     ids: list[str] = []
     promos: list[str] = []

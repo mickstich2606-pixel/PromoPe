@@ -27,8 +27,124 @@ def _parse_int(value: str) -> int | None:
     return int(digits)
 
 
+_PROMO_SKIP = {
+    "INV",
+    "JAN",
+    "FEB",
+    "MAR",
+    "APR",
+    "MAY",
+    "JUN",
+    "JUL",
+    "AUG",
+    "SEP",
+    "OCT",
+    "NOV",
+    "DEC",
+}
+
+
+def _put(
+    data: dict[str, str], quotes: dict[str, str], key: str, value: str, quote: str
+) -> None:
+    data[key] = value
+    quotes[key] = quote.strip()
+
+
+def _parse_prose(text: str) -> tuple[dict[str, str], dict[str, str]]:
+    """Read one agreement or amendment written in the statement schema's prose."""
+
+    data: dict[str, str] = {}
+    quotes: dict[str, str] = {}
+    retailer = re.search(r"\b(R\d{2})\b", text)
+    if retailer:
+        _put(data, quotes, "retailer_id", retailer.group(1), retailer.group(0))
+    for promo in re.finditer(r"\b([A-Z]{3})-?(\d{4})\b", text):
+        if promo.group(1) in _PROMO_SKIP:
+            continue
+        _put(
+            data,
+            quotes,
+            "promo_code",
+            f"{promo.group(1)}{promo.group(2)}",
+            promo.group(0),
+        )
+        break
+    lowered = text.lower()
+    if "shelf placement" in lowered or "shelf_placement" in lowered:
+        _put(data, quotes, "mechanic", "shelf_placement", "shelf placement")
+    elif (
+        "price cut" in lowered
+        or "price_cut" in lowered
+        or "temporary price reduction" in lowered
+        or re.search(r"\bTPR\b", text)
+    ):
+        _put(data, quotes, "mechanic", "price_cut", "price cut")
+    elif re.search(r"\bdisplay\b|end-cap|gondola end|floor stand", lowered):
+        _put(data, quotes, "mechanic", "display", "display")
+    span = re.search(r"from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})", text)
+    if span:
+        _put(data, quotes, "start_date", span.group(1), span.group(0))
+        _put(data, quotes, "end_date", span.group(2), span.group(0))
+    else:
+        start = re.search(r"start date is now (\d{4}-\d{2}-\d{2})", text, re.I)
+        end = re.search(r"end date is now (\d{4}-\d{2}-\d{2})", text, re.I)
+        if start:
+            _put(data, quotes, "start_date", start.group(1), start.group(0))
+        if end:
+            _put(data, quotes, "end_date", end.group(1), end.group(0))
+    fee = re.search(r"(?:Rs\.?|INR|₹)\s*([\d,]+)", text)
+    if fee:
+        _put(
+            data,
+            quotes,
+            "monthly_fee_inr",
+            re.sub(r"[^\d]", "", fee.group(1)),
+            fee.group(0),
+        )
+    shelf = re.search(r"shelf share is (\d+)\s*%", text, re.I)
+    if shelf:
+        _put(data, quotes, "shelf_share_pct", shelf.group(1), shelf.group(0))
+    threshold = re.search(
+        r"(?:at least|compliance threshold is now) (\d+)\s*%", text, re.I
+    )
+    if threshold:
+        _put(
+            data,
+            quotes,
+            "compliance_threshold_pct",
+            threshold.group(1),
+            threshold.group(0),
+        )
+    named_stores = re.search(r"stores are now ([^\n.]+)", text, re.I)
+    listed = re.search(r"in stores ([^\n.]+)", text, re.I)
+    cluster = re.search(r"cluster (R\d{2}-[NSEWC]\d+)", text)
+    if named_stores:
+        _put(
+            data,
+            quotes,
+            "stores",
+            "|".join(re.findall(r"S\d{3}", named_stores.group(1))),
+            named_stores.group(0),
+        )
+    elif listed and cluster is None:
+        _put(
+            data,
+            quotes,
+            "stores",
+            "|".join(re.findall(r"S\d{3}", listed.group(1))),
+            listed.group(0),
+        )
+    elif cluster:
+        _put(data, quotes, "cluster", cluster.group(1), cluster.group(0))
+    products = list(dict.fromkeys(re.findall(r"\bP\d{3}\b", text)))
+    if products:
+        _put(data, quotes, "products", "|".join(products), " ".join(products))
+    return data, quotes
+
+
 def parse_terms(text: str) -> tuple[dict[str, str], dict[str, str]]:
-    """Pull the `- key: value` lines out of a Terms section. Later lines win."""
+    """Pull terms from a `- key: value` block, or from the schema's prose."""
 
     body = text
     if "## Terms" in text:
@@ -43,7 +159,9 @@ def parse_terms(text: str) -> tuple[dict[str, str], dict[str, str]]:
         value = match.group(2).strip()
         data[key] = value
         quotes[key] = raw.strip()
-    return data, quotes
+    if data:
+        return data, quotes
+    return _parse_prose(text)
 
 
 def _stores_from(value: str) -> list[str]:
