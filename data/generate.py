@@ -35,6 +35,7 @@ from shelfguard.pipeline import classify  # noqa: E402
 
 LIMIT = 200_000
 AS_OF = "2026-12-31"
+AS_OF_DATE = date.fromisoformat(AS_OF)
 
 RETAILERS = [
     ("R01", "Amberwell Stores"),
@@ -83,6 +84,33 @@ def month_period(year: int, month: int) -> tuple[date, date]:
     else:
         end = date(year, month + 1, 1) - timedelta(days=1)
     return start, end
+
+
+def claim_months() -> set[tuple[int, int]]:
+    """The 12 full months before the month that contains as_of_date."""
+
+    year = AS_OF_DATE.year
+    month = AS_OF_DATE.month
+    found: set[tuple[int, int]] = set()
+    for _ in range(12):
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+        found.add((year, month))
+    return found
+
+
+def claim_day(period_end: date, days_after: int) -> date:
+    """A deduction date: after period_end, within 75 days, and on or before as_of."""
+
+    latest = min(period_end + timedelta(days=75), AS_OF_DATE)
+    chosen = period_end + timedelta(days=days_after)
+    if chosen <= period_end or chosen > latest:
+        raise RuntimeError(
+            f"{chosen} is not a legal claim date for a period ending {period_end}"
+        )
+    return chosen
 
 
 def month_label(day: date) -> str:
@@ -473,8 +501,11 @@ def generate(seed: int, out: str | Path) -> dict:
                 occupied[key] = agreement.agreement_id
 
     book = Builder(rng)
+    window = claim_months()
     for agreement in agreements:
         for year, month in iter_months(agreement.start, agreement.end):
+            if (year, month) not in window:
+                continue
             book.pool[(agreement.agreement_id, year, month)] = agreement
 
     def take(key: tuple[str, int, int], profile: str) -> tuple[Agr, tuple[date, date]]:
@@ -1009,12 +1040,14 @@ def generate(seed: int, out: str | Path) -> dict:
             tags=(),
         )
 
+    _assign_claim_dates(book.plants)
     _assert_counts(book.plants)
 
     numbers = list(range(1, len(book.plants) + 1))
     rng.shuffle(numbers)
     for plant, number in zip(book.plants, numbers, strict=True):
         plant.deduction_id = f"D{number:04d}"
+    _keep_duplicate_later(book.plants)
 
     visits = _visits(agreements, book.profiles)
     sales = _sales(rng, agreements, prices)
@@ -1038,6 +1071,37 @@ def generate(seed: int, out: str | Path) -> dict:
         f"within limit {summary['within_limit_pct']:.1%}"
     )
     return summary
+
+
+def _assign_claim_dates(plants: list[Plant]) -> None:
+    """Date every claim after its period. Three duplicate pairs keep the keeper's date."""
+
+    for plant in plants:
+        plant.day = claim_day(plant.period_end, 10)
+    duplicates = [plant for plant in plants if "duplicate" in plant.tags]
+    for plant in duplicates[3:]:
+        plant.day = claim_day(plant.period_end, 25)
+
+
+def _keep_duplicate_later(plants: list[Plant]) -> None:
+    """On a shared date, the repeat keeps the higher id so it is still the later claim."""
+
+    primary: dict[tuple, Plant] = {}
+    for plant in plants:
+        if not plant.agreement_ids or "duplicate" in plant.tags:
+            continue
+        primary[(frozenset(plant.agreement_ids), plant.period_start)] = plant
+    for plant in plants:
+        if "duplicate" not in plant.tags:
+            continue
+        keeper = primary[(frozenset(plant.agreement_ids), plant.period_start)]
+        if plant.day < keeper.day:
+            raise RuntimeError(f"{plant.deduction_id} is dated before its keeper")
+        if plant.day == keeper.day and plant.deduction_id < keeper.deduction_id:
+            plant.deduction_id, keeper.deduction_id = (
+                keeper.deduction_id,
+                plant.deduction_id,
+            )
 
 
 def _assert_counts(plants: list[Plant]) -> None:
@@ -1095,6 +1159,34 @@ def _assert_counts(plants: list[Plant]) -> None:
             )
         else:
             seen[key] = "duplicate"
+    window = claim_months()
+    primary_day: dict[tuple, date] = {}
+    for plant in plants:
+        if (plant.period_start.year, plant.period_start.month) not in window:
+            raise RuntimeError(
+                f"{plant.period_start} is outside the 12 months before {AS_OF}"
+            )
+        latest = min(plant.period_end + timedelta(days=75), AS_OF_DATE)
+        if not plant.period_end < plant.day <= latest:
+            raise RuntimeError(
+                f"Claim date {plant.day} is not after {plant.period_end}"
+            )
+        if plant.agreement_ids and "duplicate" not in plant.tags:
+            primary_day[(frozenset(plant.agreement_ids), plant.period_start)] = (
+                plant.day
+            )
+    shared_dates = 0
+    for plant in plants:
+        if "duplicate" not in plant.tags:
+            continue
+        key = (frozenset(plant.agreement_ids), plant.period_start)
+        keeper_day = primary_day[key]
+        if plant.day == keeper_day:
+            shared_dates += 1
+        elif plant.day <= keeper_day:
+            raise RuntimeError("A duplicate is not dated after its keeper")
+    if shared_dates < 3:
+        raise RuntimeError(f"Only {shared_dates} duplicate pairs share a date")
 
 
 def _max_complying(store_count: int, threshold: int) -> int:
