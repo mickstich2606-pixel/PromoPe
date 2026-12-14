@@ -44,8 +44,11 @@ class MatchDeductions(Block[MatchDeductionsInput, MatchDeductionsOutput]):
     ) -> BlockResult[MatchDeductionsOutput]:
         settings = MatchDeductionsSettings.model_validate(ctx.settings)
         stores = ctx.store.query("SELECT store_id, cluster FROM raw.stores")
+        products = ctx.store.query(
+            "SELECT product_id, brand, category FROM raw.products"
+        )
         agreements = agreements_from_documents(
-            ctx.store.documents("agreements"), stores
+            ctx.store.documents("agreements"), stores, products
         )
         deductions = deductions_from_rows(
             ctx.store.query("SELECT * FROM raw.deductions")

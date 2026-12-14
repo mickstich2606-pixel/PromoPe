@@ -34,7 +34,7 @@ class Decision(BaseModel):
     agreement_ids: list[str]
     finding: str
     reason: str
-    disputable_amount: int
+    disputable_amount: float
     route: str
     evidence: list[Evidence]
 
@@ -83,8 +83,11 @@ class CheckProof(Block[CheckProofInput, CheckProofOutput]):
         settings = CheckProofSettings.model_validate(ctx.settings)
         limit = _limit(ctx, settings)
         stores = ctx.store.query("SELECT store_id, cluster FROM raw.stores")
+        products = ctx.store.query(
+            "SELECT product_id, brand, category FROM raw.products"
+        )
         agreements = agreements_from_documents(
-            ctx.store.documents("agreements"), stores
+            ctx.store.documents("agreements"), stores, products
         )
         deductions = deductions_from_rows(
             ctx.store.query("SELECT * FROM raw.deductions")

@@ -3,13 +3,28 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 from shelfguard.models import AgreementView
 
 _TERM = re.compile(r"^-\s+([a-z0-9_]+):\s*(.*)$", re.IGNORECASE)
+_KNOWN_TERMS = {
+    "agreement_id",
+    "retailer_id",
+    "promo_code",
+    "mechanic",
+    "start_date",
+    "end_date",
+    "monthly_fee_inr",
+    "compliance_threshold_pct",
+    "shelf_share_pct",
+    "cluster",
+    "stores",
+    "products",
+    "amendment",
+}
 _DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
@@ -51,15 +66,152 @@ def _put(
     quotes[key] = quote.strip()
 
 
+_MONTHS = {
+    "january": 1,
+    "jan": 1,
+    "february": 2,
+    "feb": 2,
+    "march": 3,
+    "mar": 3,
+    "april": 4,
+    "apr": 4,
+    "may": 5,
+    "june": 6,
+    "jun": 6,
+    "july": 7,
+    "jul": 7,
+    "august": 8,
+    "aug": 8,
+    "september": 9,
+    "sept": 9,
+    "sep": 9,
+    "october": 10,
+    "oct": 10,
+    "november": 11,
+    "nov": 11,
+    "december": 12,
+    "dec": 12,
+}
+_MONTH = "|".join(sorted(_MONTHS, key=len, reverse=True))
+_DATE_TOKEN = (
+    rf"(?:\d{{1,2}}\s+(?:{_MONTH})\s+\d{{4}}"
+    rf"|(?:{_MONTH})\s+\d{{4}}"
+    rf"|\d{{4}}-\d{{2}}-\d{{2}})"
+)
+_RETAILERS = (
+    ("Amberwell Stores", "R01"),
+    ("Brightcart Hypermarkets", "R02"),
+    ("Coralbay Grocers", "R03"),
+    ("Dunewick Daily", "R04"),
+    ("Emberleaf Mart", "R05"),
+    ("Fernway Superstores", "R06"),
+    ("Gullmoor Fresh", "R07"),
+    ("Hazelpoint Retail", "R08"),
+)
+_BRANDS = (
+    "Tamarind Lane",
+    "Pebblewood",
+    "Crestmoor",
+    "Ravenfield",
+    "Orchidmere",
+    "Sunvale",
+)
+_CATEGORIES = (
+    ("personal care", "personal_care"),
+    ("home care", "home_care"),
+    ("confectionery", "confectionery"),
+    ("breakfast", "breakfast"),
+    ("beverages", "beverages"),
+    ("biscuits", "biscuits"),
+    ("snacks", "snacks"),
+    ("dairy", "dairy"),
+)
+_MECHANICS = (
+    (
+        "shelf_placement",
+        ("shelf placement", "shelf space", "planogram share", "planogram"),
+    ),
+    (
+        "price_cut",
+        ("temporary price reduction", "promotional price", "price cut", "tpr"),
+    ),
+    (
+        "display",
+        ("end-cap display", "end-cap", "gondola end", "floor stand", "display"),
+    ),
+)
+
+
+def _month_last(year: int, month: int) -> date:
+    if month == 12:
+        return date(year, 12, 31)
+    return date(year, month + 1, 1) - timedelta(days=1)
+
+
+def _read_date(token: str, *, as_end: bool) -> str | None:
+    """ISO, '1 March 2026', or 'March 2026'. A bare month is the first or last day."""
+
+    iso = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", token)
+    if iso:
+        return f"{iso.group(1)}-{iso.group(2)}-{iso.group(3)}"
+    day = re.fullmatch(rf"(\d{{1,2}})\s+({_MONTH})\s+(\d{{4}})", token, re.I)
+    if day:
+        found = date(
+            int(day.group(3)), _MONTHS[day.group(2).lower()], int(day.group(1))
+        )
+        return found.isoformat()
+    month = re.fullmatch(rf"({_MONTH})\s+(\d{{4}})", token, re.I)
+    if month:
+        year = int(month.group(2))
+        number = _MONTHS[month.group(1).lower()]
+        found = _month_last(year, number) if as_end else date(year, number, 1)
+        return found.isoformat()
+    return None
+
+
+def _fee_amount(text: str) -> tuple[str, str] | None:
+    lakh = re.search(r"(\d+(?:\.\d+)?)\s*lakh", text, re.I)
+    if lakh:
+        rupees = int(round(float(lakh.group(1)) * 100_000))
+        return str(rupees), lakh.group(0)
+    fee = re.search(
+        r"(?:monthly fee is(?: now)?|fee becomes|fee is|fee of|fee(?:\s+per\s+month)?|may claim)"
+        r"\s*:?\s*(?:₹|Rs\.?|INR)?\s*(\d[\d,]*(?:\.\d+)?)",
+        text,
+        re.I,
+    )
+    if not fee:
+        return None
+    rupees = int(round(float(fee.group(1).replace(",", ""))))
+    return str(rupees), fee.group(0)
+
+
+def _percent(text: str) -> str | None:
+    match = re.search(r"(\d+)\s*(?:%|percent|per cent)", text, re.I)
+    if not match:
+        return None
+    return match.group(1)
+
+
 def _parse_prose(text: str) -> tuple[dict[str, str], dict[str, str]]:
-    """Read one agreement or amendment written in the statement schema's prose."""
+    """Read one agreement or amendment in the statement schema's allowed wording."""
 
     data: dict[str, str] = {}
     quotes: dict[str, str] = {}
-    retailer = re.search(r"\b(R\d{2})\b", text)
+    body = "\n".join(
+        line
+        for line in text.splitlines()
+        if not re.match(r"Signed on\b", line.strip(), re.I)
+    )
+    retailer = re.search(r"\b(R\d{2})\b", body)
     if retailer:
         _put(data, quotes, "retailer_id", retailer.group(1), retailer.group(0))
-    for promo in re.finditer(r"\b([A-Z]{3})-?(\d{4})\b", text):
+    else:
+        for name, retailer_id in _RETAILERS:
+            if name.lower() in body.lower():
+                _put(data, quotes, "retailer_id", retailer_id, name)
+                break
+    for promo in re.finditer(r"\b([A-Z]{3})-?(\d{4})\b", body):
         if promo.group(1) in _PROMO_SKIP:
             continue
         _put(
@@ -70,76 +222,87 @@ def _parse_prose(text: str) -> tuple[dict[str, str], dict[str, str]]:
             promo.group(0),
         )
         break
-    lowered = text.lower()
-    if "shelf placement" in lowered or "shelf_placement" in lowered:
-        _put(data, quotes, "mechanic", "shelf_placement", "shelf placement")
-    elif (
-        "price cut" in lowered
-        or "price_cut" in lowered
-        or "temporary price reduction" in lowered
-        or re.search(r"\bTPR\b", text)
-    ):
-        _put(data, quotes, "mechanic", "price_cut", "price cut")
-    elif re.search(r"\bdisplay\b|end-cap|gondola end|floor stand", lowered):
-        _put(data, quotes, "mechanic", "display", "display")
-    span = re.search(r"from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})", text)
-    if span:
-        _put(data, quotes, "start_date", span.group(1), span.group(0))
-        _put(data, quotes, "end_date", span.group(2), span.group(0))
-    else:
-        start = re.search(r"start date is now (\d{4}-\d{2}-\d{2})", text, re.I)
-        end = re.search(r"end date is now (\d{4}-\d{2}-\d{2})", text, re.I)
-        if start:
-            _put(data, quotes, "start_date", start.group(1), start.group(0))
-        if end:
-            _put(data, quotes, "end_date", end.group(1), end.group(0))
-    fee = re.search(r"(?:Rs\.?|INR|₹)\s*([\d,]+)", text)
-    if fee:
-        _put(
-            data,
-            quotes,
-            "monthly_fee_inr",
-            re.sub(r"[^\d]", "", fee.group(1)),
-            fee.group(0),
-        )
-    shelf = re.search(r"shelf share is (\d+)\s*%", text, re.I)
-    if shelf:
-        _put(data, quotes, "shelf_share_pct", shelf.group(1), shelf.group(0))
-    threshold = re.search(
-        r"(?:at least|compliance threshold is now) (\d+)\s*%", text, re.I
+    lowered = body.lower()
+    for mechanic, phrases in _MECHANICS:
+        if any(phrase in lowered for phrase in phrases):
+            _put(data, quotes, "mechanic", mechanic, phrases[0])
+            break
+    span = re.search(
+        rf"(?:from|(?:starts|begins) on)\s+({_DATE_TOKEN})\s+(?:to|until|and (?:ends|expires) on)\s+({_DATE_TOKEN})",
+        body,
+        re.I,
     )
-    if threshold:
-        _put(
-            data,
-            quotes,
-            "compliance_threshold_pct",
-            threshold.group(1),
-            threshold.group(0),
+    if span:
+        start = _read_date(span.group(1), as_end=False)
+        end = _read_date(span.group(2), as_end=True)
+        if start:
+            _put(data, quotes, "start_date", start, span.group(0))
+        if end:
+            _put(data, quotes, "end_date", end, span.group(0))
+    if "start_date" not in data:
+        start = re.search(
+            rf"(?:start date is now|now starts on|starts on|begins on|start date\s*:)\s*({_DATE_TOKEN})",
+            body,
+            re.I,
         )
-    named_stores = re.search(r"stores are now ([^\n.]+)", text, re.I)
-    listed = re.search(r"in stores ([^\n.]+)", text, re.I)
-    cluster = re.search(r"cluster (R\d{2}-[NSEWC]\d+)", text)
-    if named_stores:
-        _put(
-            data,
-            quotes,
-            "stores",
-            "|".join(re.findall(r"S\d{3}", named_stores.group(1))),
-            named_stores.group(0),
+        if start:
+            iso = _read_date(start.group(1), as_end=False)
+            if iso:
+                _put(data, quotes, "start_date", iso, start.group(0))
+    if "end_date" not in data:
+        end = re.search(
+            rf"(?:end date is now|expires on|ends on|end date\s*:)\s*({_DATE_TOKEN})",
+            body,
+            re.I,
         )
-    elif listed and cluster is None:
-        _put(
-            data,
-            quotes,
-            "stores",
-            "|".join(re.findall(r"S\d{3}", listed.group(1))),
-            listed.group(0),
-        )
-    elif cluster:
-        _put(data, quotes, "cluster", cluster.group(1), cluster.group(0))
-    products = list(dict.fromkeys(re.findall(r"\bP\d{3}\b", text)))
+        if end:
+            iso = _read_date(end.group(1), as_end=True)
+            if iso:
+                _put(data, quotes, "end_date", iso, end.group(0))
+    fee = _fee_amount(body)
+    if fee:
+        _put(data, quotes, "monthly_fee_inr", fee[0], fee[1])
+    for sentence in re.split(r"(?<=[.])\s+|\n", body):
+        if "shelf share" in sentence.lower():
+            share = _percent(sentence)
+            if share:
+                _put(data, quotes, "shelf_share_pct", share, sentence.strip())
+        elif re.search(r"compl|threshold|delivered|accepted", sentence, re.I):
+            threshold = _percent(sentence)
+            if threshold and "compliance_threshold_pct" not in data:
+                _put(
+                    data,
+                    quotes,
+                    "compliance_threshold_pct",
+                    threshold,
+                    sentence.strip(),
+                )
+    cluster = re.search(r"cluster\s+(R\d{2}-[NSEWC]\d+)", body, re.I)
+    listed = re.search(
+        r"(?:stores covered are now|complete list of stores is now|"
+        r"participating stores are now|stores are now|stores is now|"
+        r"participating stores|following stores|these stores|"
+        r"stores taking part are|covers these stores|in stores)\s*:?\s*([^\n]+)",
+        body,
+        re.I,
+    )
+    if cluster:
+        _put(data, quotes, "cluster", cluster.group(1).upper(), cluster.group(0))
+        _put(data, quotes, "stores", "", cluster.group(0))
+    elif listed:
+        shops = re.findall(r"S\d{3}", listed.group(1))
+        if shops:
+            _put(data, quotes, "stores", "|".join(shops), listed.group(0))
+    products = list(dict.fromkeys(re.findall(r"\bP\d{3}\b", body)))
     if products:
         _put(data, quotes, "products", "|".join(products), " ".join(products))
+    else:
+        brand = next((name for name in _BRANDS if name.lower() in lowered), None)
+        category = next((key for label, key in _CATEGORIES if label in lowered), None)
+        if brand:
+            _put(data, quotes, "brand", brand, brand)
+        if category:
+            _put(data, quotes, "category", category, category)
     return data, quotes
 
 
@@ -159,7 +322,7 @@ def parse_terms(text: str) -> tuple[dict[str, str], dict[str, str]]:
         value = match.group(2).strip()
         data[key] = value
         quotes[key] = raw.strip()
-    if data:
+    if any(key in _KNOWN_TERMS for key in data):
         return data, quotes
     return _parse_prose(text)
 
@@ -170,18 +333,23 @@ def _stores_from(value: str) -> list[str]:
     return [part.strip() for part in value.split("|") if part.strip()]
 
 
-def load_agreements(folder: Path, stores: list[dict]) -> list[AgreementView]:
+def load_agreements(
+    folder: Path, stores: list[dict], products: list[dict] | None = None
+) -> list[AgreementView]:
     """Load `agreements/*.md`. Amendments replace the terms they state; the highest number wins."""
 
     files = sorted(path for path in folder.glob("*.md") if path.is_file())
     return agreements_from_documents(
         [{"id": path.stem, "text": path.read_text(encoding="utf-8")} for path in files],
         stores,
+        products,
     )
 
 
 def agreements_from_documents(
-    docs: list[dict[str, str]], stores: list[dict[str, Any]]
+    docs: list[dict[str, str]],
+    stores: list[dict[str, Any]],
+    products: list[dict[str, Any]] | None = None,
 ) -> list[AgreementView]:
     """Same merge as `load_agreements`, from documents the store already read."""
 
@@ -259,7 +427,18 @@ def agreements_from_documents(
             if data.get("shelf_share_pct")
             else None
         )
-        products = tuple(_stores_from(data.get("products", "")))
+        products_ids = _stores_from(data.get("products", ""))
+        if not products_ids and products:
+            brand = data.get("brand", "")
+            category = data.get("category", "")
+            products_ids = [
+                str(row.get("product_id") or "")
+                for row in products
+                if str(row.get("brand") or "") == brand
+                and (not category or str(row.get("category") or "") == category)
+                and row.get("product_id")
+            ]
+        products_tuple = tuple(products_ids)
         views.append(
             AgreementView(
                 agreement_id=agreement_id,
@@ -272,7 +451,7 @@ def agreements_from_documents(
                 threshold_pct=threshold,
                 shelf_share=shelf,
                 stores=frozenset(store_ids),
-                products=products,
+                products=products_tuple,
                 cluster=cluster,
                 file_for=file_for,
                 quotes=quotes,

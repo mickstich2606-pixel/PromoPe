@@ -27,7 +27,12 @@ class ReadAgreements(Block[ReadAgreementsInput, ReadAgreementsOutput]):
         self, inputs: ReadAgreementsInput, ctx: BlockContext
     ) -> BlockResult[ReadAgreementsOutput]:
         stores = ctx.store.query("SELECT store_id, cluster FROM raw.stores")
-        views = agreements_from_documents(ctx.store.documents("agreements"), stores)
+        products = ctx.store.query(
+            "SELECT product_id, brand, category FROM raw.products"
+        )
+        views = agreements_from_documents(
+            ctx.store.documents("agreements"), stores, products
+        )
         rows = [
             {
                 "agreement_id": view.agreement_id,

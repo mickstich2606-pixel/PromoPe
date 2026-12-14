@@ -36,7 +36,7 @@ class Deduction:
     day: date
     period_start: date
     period_end: date
-    amount: int
+    amount: float
     stores_cited: tuple[str, ...]
     reference_text: str
 
@@ -85,7 +85,7 @@ class Decision:
     agreement_ids: tuple[str, ...]
     finding: str
     reason: str
-    disputable_amount: int
+    disputable_amount: float
     route: str
     evidence: tuple[Evidence, ...]
 

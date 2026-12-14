@@ -271,7 +271,7 @@ def decide_all(
 
         fee = sum(agreement.fee for agreement in matched)
         if deduction.amount > fee:
-            gap = deduction.amount - fee
+            gap = round(deduction.amount - fee, 2)
             extra = [
                 Evidence(
                     "agreements",

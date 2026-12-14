@@ -27,7 +27,8 @@ class _Ids(BaseModel):
 
 def _load(data_dir: Path):
     stores = read_rows(data_dir / "stores.csv")
-    agreements = load_agreements(data_dir / "agreements", stores)
+    products = read_rows(data_dir / "products.csv")
+    agreements = load_agreements(data_dir / "agreements", stores, products)
     deductions = load_deductions(data_dir / "deductions.csv")
     visits = load_visits(data_dir / "visits.csv")
     return agreements, deductions, visits
