@@ -193,9 +193,9 @@ GLOSSARY = (
 ASK_EXAMPLES = (
     "Examples (question -> first step):\n"
     '- "which stores have less store visits?" -> store_visits {"order": "fewest"}\n'
-    '- "most visited shops of MoreMart" -> store_visits {"order": "most", "retailer_id": "R01"}\n'
+    '- "most visited shops of Amberwell" -> store_visits {"order": "most", "retailer_id": "R01"}\n'
     '- "top 5 stores where compliance is not met" -> noncompliant_stores {"top_n": 5}\n'
-    '- "how much did we dispute from DailyNeeds?" -> dispute_summary {"retailer_id": "R03"}\n'
+    '- "how much did we dispute from Coralbay?" -> dispute_summary {"retailer_id": "R03"}\n'
     '- "which deals sold less during the promotion?" -> query_data with a SELECT over the sales and '
     "agreements tables\n"
     '- "what does A014 say about the fee?" -> agreement_terms {"agreement_id": "A014"}\n'

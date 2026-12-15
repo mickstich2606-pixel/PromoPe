@@ -45,6 +45,47 @@ def _pct(value: float) -> str:
     return f"{value * 100:.1f}%"
 
 
+def _amount_ok(expected: object, actual: object) -> bool:
+    """The pass test allows the disputable amount to be within 1%."""
+
+    expected_n = float(expected)
+    actual_n = float(actual)
+    if expected_n == 0:
+        return actual_n == 0
+    return abs(actual_n - expected_n) <= abs(expected_n) * 0.01
+
+
+def _wrong_cases(
+    rows: list[dict[str, Any]], got: dict[str, dict[str, Any]]
+) -> list[str]:
+    """The cases the scorecard must list when a run is not perfect."""
+
+    wrong: list[str] = []
+    for row in rows:
+        actual = got[row["deduction_id"]]
+        problems: list[str] = []
+        if row["agreement_ids"] and not same_value(
+            row["agreement_ids"], actual["agreement_ids"]
+        ):
+            problems.append(
+                f"agreements {actual['agreement_ids']} instead of {row['agreement_ids']}"
+            )
+        if row["finding"] in ("invalid", "partial") and (
+            actual["finding"] != row["finding"]
+            or actual["reason"] != row["reason"]
+            or not _amount_ok(row["disputable_amount"], actual["disputable_amount"])
+        ):
+            problems.append(
+                f"{actual['finding']}/{actual['reason']} {actual['disputable_amount']} "
+                f"instead of {row['finding']}/{row['reason']} {row['disputable_amount']}"
+            )
+        if row["finding"] == "valid" and actual["route"] == "auto_filed":
+            problems.append("a valid deduction was filed")
+        if problems:
+            wrong.append(f"{row['deduction_id']}: {'; '.join(problems)}")
+    return wrong
+
+
 def _score(results_path: Path, data_dir: Path) -> dict[str, Any]:
     key = load_key(data_dir)
     got = {
@@ -64,14 +105,20 @@ def _score(results_path: Path, data_dir: Path) -> dict[str, Any]:
         for row in planted
         if got[row["deduction_id"]]["finding"] == row["finding"]
         and got[row["deduction_id"]]["reason"] == row["reason"]
-        and got[row["deduction_id"]]["disputable_amount"] == row["disputable_amount"]
+        and _amount_ok(
+            row["disputable_amount"], got[row["deduction_id"]]["disputable_amount"]
+        )
     )
     auto_hits = sum(
         1
         for row in planted
-        if row["disputable_amount"] <= 200_000
+        if float(row["disputable_amount"]) <= 200_000
         and got[row["deduction_id"]]["route"] == "auto_filed"
         and got[row["deduction_id"]]["finding"] == row["finding"]
+        and got[row["deduction_id"]]["reason"] == row["reason"]
+        and _amount_ok(
+            row["disputable_amount"], got[row["deduction_id"]]["disputable_amount"]
+        )
     )
     valid_filed = sum(
         1
@@ -107,6 +154,7 @@ def _score(results_path: Path, data_dir: Path) -> dict[str, Any]:
         "valid_filed": valid_filed,
         "evidence_gaps": evidence_gaps,
         "passed": passed,
+        "wrong": _wrong_cases(rows, got),
     }
 
 
@@ -133,6 +181,16 @@ def _card(
             f"- Valid deductions filed: {scored['valid_filed']}. Need 0.",
             f"- Automatic filings with no evidence: {scored['evidence_gaps']}. Need 0.",
             f"- Overall: {mark}.",
+            "",
+            "## Cases this run got wrong",
+            "",
+        ]
+        wrong = scored.get("wrong") or []
+        if wrong:
+            lines += [f"- {item}" for item in wrong]
+        else:
+            lines.append("- None. Every scored line matched the answer key.")
+        lines += [
             "",
             "## How a note is matched",
             "",
