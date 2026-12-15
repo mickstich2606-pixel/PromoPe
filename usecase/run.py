@@ -61,7 +61,7 @@ if str(ROOT) not in sys.path:
 from contract.block import Block, BlockContext  # noqa: E402
 from contract.graph import Graph  # noqa: E402
 from contract.manifest import Manifest, load_manifest  # noqa: E402
-from contract.model import ROLES, Model, make_models  # noqa: E402
+from contract.model import Model  # noqa: E402
 from contract.record import (  # noqa: E402
     ApprovalRecord,
     RunRecord,
@@ -71,6 +71,7 @@ from contract.record import (  # noqa: E402
 )
 from contract.scoring import ResultRecord, Results, write_results  # noqa: E402
 from contract.store import Outbox, Store  # noqa: E402
+from shelfguard.model_factory import ROLES, make_models  # noqa: E402
 
 ApproveMode = Literal["auto", "ask"]
 
@@ -84,7 +85,7 @@ class Step(BaseModel):
     settings: dict[str, Any] = Field(default_factory=dict)
     inputs: dict[str, Any] = Field(default_factory=dict)
     message: str = ""
-    # Which deployment the step's model calls go to (contract.model.ROLES); none = the main model.
+    # Which deployment the step's model calls go to (shelfguard.model_factory.ROLES); none = the main model.
     model_role: str | None = None
 
     @model_validator(mode="after")

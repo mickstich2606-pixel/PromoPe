@@ -23,12 +23,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from contract.model import Model, make_model
+from contract.model import Model
 from shelfguard.agreements import load_agreements
 from shelfguard.csvdata import load_deductions, load_visits, read_rows
 from shelfguard.llm_judge import judge_misses, judge_model
 from shelfguard.llm_match import catalog_line, llm_match
 from shelfguard.matching import extract_codes, match_all
+from shelfguard.model_factory import make_model
 from shelfguard.models import AgreementView, Deduction
 from shelfguard.notes import strip_injection
 from shelfguard.rules import decide_all

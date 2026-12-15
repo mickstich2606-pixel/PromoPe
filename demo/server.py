@@ -889,7 +889,7 @@ def _chat_model():
     """One model for the chat, built once from .env, with its own budget."""
 
     if "model" not in _CHAT_MODEL:
-        from contract.model import make_model
+        from shelfguard.model_factory import make_model
 
         _CHAT_MODEL["model"] = make_model(role="chat")
     return _CHAT_MODEL["model"]
@@ -897,7 +897,7 @@ def _chat_model():
 
 def _model_labels() -> dict[str, str]:
     """Which deployment each task uses ("" = offline). Labels only, never settings."""
-    from contract.model import ROLES, model_label
+    from shelfguard.model_factory import ROLES, model_label
 
     return {
         "default": model_label(),
@@ -1082,7 +1082,7 @@ def _run_job(config: dict[str, Any]) -> None:
         model = None
         models = None
         if config["use_model"]:
-            from contract.model import make_models
+            from shelfguard.model_factory import make_models
 
             models = make_models()
             model = models["default"] if models else None
@@ -1165,7 +1165,9 @@ def _run_job(config: dict[str, Any]) -> None:
             if step.record
             for call in step.record.model_calls
         ]
-        cached = sum(1 for call in calls if call.cached)
+        from shelfguard.model_factory import cache_reuses
+
+        cached = cache_reuses(models)
         if calls:
             JOB.log.append(
                 f"Model: {len(calls) - cached} new calls (${record.total_cost_usd:.4f}), "
@@ -1205,10 +1207,7 @@ def _run_job(config: dict[str, Any]) -> None:
                     or (STATE.get("ran_seed") == config["seed"])
                 )
             )
-            ids = {
-                row["deduction_id"]
-                for row in read_rows(run_dir / "deductions.csv")
-            }
+            ids = {row["deduction_id"] for row in read_rows(run_dir / "deductions.csv")}
             merged = merge_results(
                 Handler.results_path if same_data else None,
                 results_out,
@@ -1277,7 +1276,11 @@ def scope_choices(loaded: dict, data_dir: Path) -> dict[str, Any]:
     names = _retailer_names(data_dir)
     _per, months = loaded["index"].facets()
     retailers = [
-        {"id": rid, "name": names.get(rid, ""), **per.get(rid, {"lines": 0, "amount": 0, "disputable": 0})}
+        {
+            "id": rid,
+            "name": names.get(rid, ""),
+            **per.get(rid, {"lines": 0, "amount": 0, "disputable": 0}),
+        }
         for rid in sorted(set(names) | set(per))
     ]
     return {
@@ -1580,6 +1583,7 @@ def pipeline_spec() -> dict[str, Any]:
                         1
                         for call in (ran.get("record") or {}).get("model_calls") or []
                         if call.get("cached")
+                        or str(call.get("purpose", "")).endswith(" [cache]")
                     ),
                 },
             }
@@ -1776,13 +1780,14 @@ class Handler(BaseHTTPRequestHandler):
         if not target.is_relative_to(root) or not target.is_file():
             target = root / "index.html"  # the app's own router reads the path
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-        if kind.startswith("text/") or kind in ("application/javascript", "image/svg+xml"):
+        if kind.startswith("text/") or kind in (
+            "application/javascript",
+            "image/svg+xml",
+        ):
             kind += "; charset=utf-8"
         # Built assets carry a hash in their name, so they never change: cache them
         cache = (
-            "public, max-age=31536000, immutable"
-            if "/assets/" in path
-            else "no-cache"
+            "public, max-age=31536000, immutable" if "/assets/" in path else "no-cache"
         )
         self._send(200, target.read_bytes(), kind, cache)
         return True
@@ -2229,7 +2234,9 @@ def main() -> None:
     if args.ui is not None:
         ui = args.ui.resolve()
         if not (ui / "index.html").is_file():
-            parser.error(f"{ui} has no index.html: build the app first (npx vite build)")
+            parser.error(
+                f"{ui} has no index.html: build the app first (npx vite build)"
+            )
         Handler.ui_dir = ui
     Handler.data_dir = args.data_dir.resolve()
     Handler.results_path = args.results.resolve()

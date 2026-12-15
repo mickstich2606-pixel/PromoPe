@@ -14,7 +14,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from contract.model import BudgetExceeded, Message, Model, ModelError, make_model
+from contract.model import BudgetExceeded, Message, Model, ModelError
+from shelfguard.model_factory import make_model
 
 PROMPT_VERSION = "judge-v1"
 

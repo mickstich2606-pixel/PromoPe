@@ -76,7 +76,7 @@ A task on another model needs its own price line (`MATCH_MODEL_PRICE_PER_MTOK=0.
 
 ### Not paying twice
 
-- **Answer cache** (`contract/model_cache.py`, `runs/model_cache.sqlite`): a request already answered (same deployment, prompt, messages and token limit) is answered from the cache: no request, no tokens, $0, recorded with `cached: true`. A rerun on unchanged data replays every answer; only requests that changed are paid for. `MODEL_CACHE=off` turns it off; delete the file to start over.
+- **Answer cache** (`shelfguard/model_cache.py`, `runs/model_cache.sqlite`): a request already answered (same deployment, prompt, messages and token limit) is answered from the cache: no request, no tokens, $0. A rerun on unchanged data replays every answer; only requests that changed are paid for. `MODEL_CACHE=off` turns it off; delete the file to start over.
 - **Same run, not run again** (`demo/server.py`): a run with the model whose data, settings, rules, code and models match the run on screen is not started. The desk says when it finished and that no tokens were used, and offers **Run anyway** (then served from the cache at $0).
 - **Chat answers** are cached for 24 hours per question, data version and rules version, and marked "answered before: from the cache, no tokens used".
 - **The agent finishes**: it is told how many steps are left and must answer on the last one, so an investigation is never cut off at the step cap with nothing to show for its calls.

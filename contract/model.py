@@ -6,12 +6,6 @@ API key and never pick a provider: the runner does that once, with `make_model()
 `complete()` with a `schema` returns parsed, validated output. If the first reply
 does not validate, it asks once more with the validation error (one repair). Every
 call is counted (tokens, cost) and checked against a spending cap.
-
-A request already answered is taken from the model cache (contract/model_cache.py):
-no tokens, no cost, recorded with cached=True.
-
-Each task can use its own deployment: settings prefixed with a role (AGENT_, MATCH_,
-CHAT_, JUDGE_) override the plain ones for that task only. See `make_model(role=...)`.
 """
 
 from __future__ import annotations
@@ -21,12 +15,10 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Generic, Literal, TypeVar, overload
 
 from pydantic import BaseModel, ValidationError
 
-from contract.model_cache import DEFAULT_CACHE_PATH, CachedAnswer, ModelCache
 from contract.record import ModelCall
 
 T = TypeVar("T", bound=BaseModel)
@@ -130,13 +122,11 @@ class Model(ABC):
         budget: Budget | None = None,
         price_in_per_mtok: float = 0.0,
         price_out_per_mtok: float = 0.0,
-        cache: ModelCache | None = None,
     ) -> None:
         self.model_id = model_id
         self.budget = budget if budget is not None else Budget(cap_usd=float("inf"))
         self.price_in_per_mtok = price_in_per_mtok
         self.price_out_per_mtok = price_out_per_mtok
-        self.cache = cache
         self.calls: list[ModelCall] = []
         self.price_note = ""
 
@@ -228,26 +218,6 @@ class Model(ABC):
         purpose: str,
         calls: list[ModelCall],
     ) -> RawReply:
-        key = ""
-        if self.cache is not None:
-            key = self.cache.key(
-                self.label, system, [(m.role, m.content) for m in messages], max_tokens
-            )
-            hit = self.cache.get(key)
-            if hit is not None:
-                # Already answered: nothing is sent, nothing is spent.
-                call = ModelCall(
-                    provider=self.provider,
-                    model_id=self.model_id,
-                    purpose=purpose,
-                    input_tokens=0,
-                    output_tokens=0,
-                    cost_usd=0.0,
-                    cached=True,
-                )
-                self.calls.append(call)
-                calls.append(call)
-                return RawReply(hit.text, hit.input_tokens, hit.output_tokens)
         self.budget.check()
         try:
             reply = self._send(system, messages, max_tokens)
@@ -275,12 +245,6 @@ class Model(ABC):
         )
         self.calls.append(call)
         calls.append(call)
-        if key and reply.text and self.cache is not None:
-            self.cache.put(
-                key,
-                self.label,
-                CachedAnswer(reply.text, reply.input_tokens, reply.output_tokens),
-            )
         return reply
 
 
@@ -304,14 +268,12 @@ class FakeModel(Model):
         budget: Budget | None = None,
         price_in_per_mtok: float = 0.0,
         price_out_per_mtok: float = 0.0,
-        cache: ModelCache | None = None,
     ) -> None:
         super().__init__(
             model_id,
             budget=budget,
             price_in_per_mtok=price_in_per_mtok,
             price_out_per_mtok=price_out_per_mtok,
-            cache=cache,
         )
         self._script = list(responses)
         self.seen: list[list[Message]] = []
@@ -495,75 +457,7 @@ PRICES_PER_MTOK: dict[str, tuple[float, float]] = {}
 UNKNOWN_PRICE_PER_MTOK = (5.00, 25.00)
 
 
-# The tasks that may use their own deployment. A setting prefixed with the role
-# (MATCH_MODEL_ID, CHAT_MODEL_PRICE_PER_MTOK, JUDGE_AZURE_OPENAI_ENDPOINT, ...)
-# overrides the plain setting for that task only; a role with none uses the main model.
-ROLES = {
-    "agent": "the investigation agent in check_proof",
-    "match": "llm and cascade matching in match_deductions",
-    "chat": "the desk's Ask / Inspect assistant",
-    "judge": "the benchmark's judge of misses",
-}
-_ROLE_SETTINGS = ("MODEL_", "AZURE_", "ANTHROPIC_", "AWS_", "OPENAI_")
-
-
-def role_env(env: Mapping[str, str], role: str | None) -> dict[str, str]:
-    """The settings one task sees: the plain ones, with that role's prefixed ones on top.
-
-    A role that names another model but no price of its own does not inherit the main
-    model's price (it would be wrong), so its cost is flagged instead.
-    """
-    out = dict(env)
-    if not role:
-        return out
-    prefix = role.upper() + "_"
-    mine = {
-        key.removeprefix(prefix): value.strip()
-        for key, value in env.items()
-        if key.startswith(prefix)
-        and key.removeprefix(prefix).startswith(_ROLE_SETTINGS)
-        and value.strip()
-    }
-    if "MODEL_PRICE_PER_MTOK" not in mine and (
-        _model_id(out) != _model_id({**out, **mine})
-        or _provider(out) != _provider({**out, **mine})
-    ):
-        out.pop("MODEL_PRICE_PER_MTOK", None)
-    out.update(mine)
-    return out
-
-
-def _provider(env: Mapping[str, str]) -> str:
-    provider = env.get("MODEL_PROVIDER", "").strip().lower()
-    return "" if provider in ("", "none", "offline") else provider
-
-
-def _model_id(env: Mapping[str, str]) -> str:
-    provider = _provider(env)
-    return env.get("MODEL_ID", "").strip() or DEFAULT_MODEL_IDS.get(provider, "")
-
-
-def model_label(env: Mapping[str, str] | None = None, role: str | None = None) -> str:
-    """ "provider:model_id" for a task, without building a client; "" when offline."""
-    settings = role_env(os.environ if env is None else env, role)
-    provider = _provider(settings)
-    return f"{provider}:{_model_id(settings)}" if provider else ""
-
-
-def model_cache(env: Mapping[str, str]) -> ModelCache | None:
-    """The answer cache from MODEL_CACHE (on unless off) and MODEL_CACHE_PATH."""
-    if env.get("MODEL_CACHE", "").strip().lower() in ("off", "0", "false", "no"):
-        return None
-    path = env.get("MODEL_CACHE_PATH", "").strip()
-    return ModelCache(Path(path) if path else DEFAULT_CACHE_PATH)
-
-
-def make_model(
-    env: Mapping[str, str] | None = None,
-    *,
-    role: str | None = None,
-    budget: Budget | None = None,
-) -> Model | None:
+def make_model(env: Mapping[str, str] | None = None) -> Model | None:
     """Build the model for a run from environment variables. Runner only.
 
     MODEL_PROVIDER   bedrock | azure | foundry | anthropic | openai; unset = offline (None)
@@ -571,14 +465,9 @@ def make_model(
     MODEL_BUDGET_USD spending cap for one run, default DEFAULT_BUDGET_USD
     MODEL_PRICE_PER_MTOK  "in,out" dollars per million tokens
     MODEL_TIMEOUT_S  seconds per request, default DEFAULT_TIMEOUT_S (one retry)
-    MODEL_CACHE      off turns the answer cache off (on by default)
-    role             one of ROLES: its prefixed settings override the plain ones
-    budget           share one spending cap between several models of a run
     Provider settings: see .env.example.
     """
-    if role is not None and role not in ROLES:
-        raise ModelError(f"unknown model role {role!r}: use one of {', '.join(ROLES)}")
-    env = role_env(os.environ if env is None else env, role)
+    env = os.environ if env is None else env
     provider = env.get("MODEL_PROVIDER", "").strip().lower()
     if provider in ("", "none", "offline"):
         return None
@@ -588,11 +477,8 @@ def make_model(
             f"{', '.join(DEFAULT_MODEL_IDS)}, or leave it empty to run offline"
         )
     model_id = env.get("MODEL_ID", "").strip() or DEFAULT_MODEL_IDS[provider]
-    if budget is None:
-        budget_text = env.get("MODEL_BUDGET_USD", "").strip()
-        budget = Budget(
-            cap_usd=float(budget_text) if budget_text else DEFAULT_BUDGET_USD
-        )
+    budget_text = env.get("MODEL_BUDGET_USD", "").strip()
+    budget = Budget(cap_usd=float(budget_text) if budget_text else DEFAULT_BUDGET_USD)
 
     note = ""
     if env.get("MODEL_PRICE_PER_MTOK", "").strip():
@@ -615,29 +501,6 @@ def make_model(
         budget=budget,
         price_in_per_mtok=price_in,
         price_out_per_mtok=price_out,
-        cache=model_cache(env),
     )
     model.price_note = note
     return model
-
-
-def make_models(env: Mapping[str, str] | None = None) -> dict[str, Model] | None:
-    """The run's models: "default" plus one per role, all under one spending cap.
-
-    A role with no settings of its own gets the default model itself, so its calls
-    are counted with the rest. None when no provider is set (offline).
-    """
-    env = os.environ if env is None else env
-    default = make_model(env)
-    if default is None:
-        return None
-    models: dict[str, Model] = {"default": default}
-    for role in ROLES:
-        if model_label(env, role) == default.label and (
-            role_env(env, role) == dict(env)
-        ):
-            models[role] = default
-        else:
-            built = make_model(env, role=role, budget=default.budget)
-            models[role] = built if built is not None else default
-    return models

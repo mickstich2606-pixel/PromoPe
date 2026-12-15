@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from contract.model import make_model
+from shelfguard.model_factory import make_model
 from shelfguard.rules_config import load_rules, root_dir, step_overrides
 from usecase.run import run_usecase
 

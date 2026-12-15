@@ -41,7 +41,7 @@ Status: **Done** = built, tested and running on the current data. **Partly** = b
 | AI metrics dashboard: cost, latency and more | Done | Desk: **AI metrics** (`/api/metrics`, `/api/trace/<id>`); runs in `runs/*.json` and `runs/spend.csv` |
 | Production grade at scale | Done | Sales (753k rows) are read by DuckDB, not Python; visits are indexed; every model step has a fallback; a budget caps spend; typed with pydantic; strict mypy |
 | Effective guard rails | Done | `docs/SECURITY.md` |
-| Caching | Done | Model answer cache (`contract/model_cache.py`), chat answer cache (24 h), tool-result cache, RAG index and DuckDB connection per data version, and the desk refuses to rerun a run that already finished |
+| Caching | Done | Model answer cache (`shelfguard/model_cache.py`), chat answer cache (24 h), tool-result cache, RAG index and DuckDB connection per data version, and the desk refuses to rerun a run that already finished |
 | Tool registry with boundaries | Done | `shelfguard/assistant/tools.py`: 26 tools (`tools-v11`), each marked ask or inspect, with typed arguments. One tool writes (`set_rule`), and only in Inspect |
 | Context window and memory for the chat | Done | `engine.py` and `memory.py`: a summary of older turns, the last 6 turns, remembered ids, and the slots read from the question |
 | Plain functions, no framework | Done | No agent or LLM framework anywhere. The contract tests check imports in `blocks/` |
@@ -65,5 +65,5 @@ Status: **Done** = built, tested and running on the current data. **Partly** = b
 
 | Point | Status |
 | --- | --- |
-| Three small additions sit in `contract/` (model roles and the answer cache, `ModelCall.cached`, an agent step note). The handbook says not to change `contract/` | Waiting for a decision: propose them, or move them into `shelfguard/` |
+| Model roles, the answer cache and the agent step note | Done. They live in `shelfguard/model_factory.py`, `shelfguard/model_cache.py` and `shelfguard/agent.py`. `contract/` matches the starter. |
 | Planted faults in the generator match the new `SCHEMA.md` format | Partly: the current data has no planted faults beyond 4 note contradictions; the generator's plants follow the old format. Needs agreement on `SCHEMA.md` first |

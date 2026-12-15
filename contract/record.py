@@ -24,8 +24,6 @@ class ModelCall(BaseModel):
     output_tokens: int
     cost_usd: float
     repaired: bool = False
-    # Answered from the model cache: no request was sent, no tokens, no cost.
-    cached: bool = False
 
 
 class StoreEvent(BaseModel):

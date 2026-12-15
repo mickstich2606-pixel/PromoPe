@@ -17,16 +17,16 @@ from types import ModuleType
 
 import pytest
 
-from contract.model import (
-    Budget,
-    FakeModel,
-    ModelError,
+from contract.model import Budget, FakeModel, ModelError
+from shelfguard.model_cache import ModelCache
+from shelfguard.model_factory import (
+    attach_cache,
+    from_cache,
     make_model,
     make_models,
     model_label,
     role_env,
 )
-from contract.model_cache import ModelCache
 
 ROOT = Path(__file__).resolve().parents[1]
 AZURE = {
@@ -44,49 +44,54 @@ AZURE = {
 def test_the_same_request_is_not_paid_for_twice(tmp_path: Path) -> None:
     cache = ModelCache(tmp_path / "cache.sqlite")
     budget = Budget(cap_usd=1.0)
-    first = FakeModel(
-        ["answer"],
-        budget=budget,
-        price_in_per_mtok=2,
-        price_out_per_mtok=10,
-        cache=cache,
+    first = attach_cache(
+        FakeModel(
+            ["answer"],
+            budget=budget,
+            price_in_per_mtok=2,
+            price_out_per_mtok=10,
+        ),
+        cache,
     )
     ask = [{"role": "system", "content": "s"}, {"role": "user", "content": "q"}]
     paid = first.complete(ask)
     spent = budget.spent_usd
-    assert paid.text == "answer" and not paid.calls[0].cached and spent > 0
+    assert paid.text == "answer" and not from_cache(paid.calls[0]) and spent > 0
 
     # A new model object on the same cache, with no scripted reply left to give:
     # it can only answer from the cache.
-    again = FakeModel(
-        [], budget=budget, price_in_per_mtok=2, price_out_per_mtok=10, cache=cache
+    again = attach_cache(
+        FakeModel([], budget=budget, price_in_per_mtok=2, price_out_per_mtok=10),
+        cache,
     )
     replay = again.complete(ask)
     assert replay.text == "answer"
-    assert replay.calls[0].cached and replay.calls[0].cost_usd == 0
+    assert from_cache(replay.calls[0]) and replay.calls[0].cost_usd == 0
     assert replay.calls[0].input_tokens == 0 and budget.spent_usd == spent
     assert cache.stats() == {"answers": 1, "reused": 1}
 
 
 def test_a_different_request_goes_to_the_model(tmp_path: Path) -> None:
     cache = ModelCache(tmp_path / "cache.sqlite")
-    FakeModel(["one"], cache=cache).complete([{"role": "user", "content": "q1"}])
-    model = FakeModel(["two"], cache=cache)
+    attach_cache(FakeModel(["one"]), cache).complete(
+        [{"role": "user", "content": "q1"}]
+    )
+    model = attach_cache(FakeModel(["two"]), cache)
     reply = model.complete([{"role": "user", "content": "q2"}])
-    assert reply.text == "two" and not reply.calls[0].cached
+    assert reply.text == "two" and not from_cache(reply.calls[0])
     # Another deployment answering the same words is another request.
-    other = FakeModel(["three"], model_id="other", cache=cache)
+    other = attach_cache(FakeModel(["three"], model_id="other"), cache)
     assert other.complete([{"role": "user", "content": "q1"}]).text == "three"
 
 
 def test_a_cached_answer_needs_no_budget(tmp_path: Path) -> None:
     cache = ModelCache(tmp_path / "cache.sqlite")
-    FakeModel(["a"], cache=cache).complete([{"role": "user", "content": "q"}])
+    attach_cache(FakeModel(["a"]), cache).complete([{"role": "user", "content": "q"}])
     spent = Budget(cap_usd=0.0)
-    reply = FakeModel([], budget=spent, cache=cache).complete(
+    reply = attach_cache(FakeModel([], budget=spent), cache).complete(
         [{"role": "user", "content": "q"}]
     )
-    assert reply.calls[0].cached
+    assert from_cache(reply.calls[0])
 
 
 def test_the_cache_is_on_unless_turned_off(tmp_path: Path) -> None:

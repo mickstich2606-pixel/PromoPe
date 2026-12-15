@@ -153,20 +153,8 @@ class Agent(Generic[T]):
                     observation=observation,
                 )
             )
-            # Say how many steps are left, and on the last one ask for the answer: an
-            # agent cut off at the cap returns nothing, so every call it made is wasted.
-            left = self.max_steps - step
-            if left == 1:
-                budget_note = "\n\nThis is your last step: call final_answer now with what you know."
-            elif left > 1:
-                budget_note = f"\n\n{left} steps left, including final_answer."
-            else:
-                budget_note = ""
             messages.append(
-                Message(
-                    role="user",
-                    content=f"Result of {action.tool}:\n{observation}{budget_note}",
-                )
+                Message(role="user", content=f"Result of {action.tool}:\n{observation}")
             )
         return AgentRun(None, "step_cap", transcript)
 

@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from contract.model import Model, make_model
+from contract.model import Model
 from contract.scoring import key_path, load_key, load_results, same_value
 from research.compare import (
     injection_trial,
@@ -33,6 +33,7 @@ from research.techniques import (
 from research.techniques import (
     permission_trial as hook_trial,
 )
+from shelfguard.model_factory import make_model
 from shelfguard.rules_config import load_rules, step_overrides, version
 from usecase.run import run_usecase
 

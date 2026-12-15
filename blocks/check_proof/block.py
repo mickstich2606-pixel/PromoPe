@@ -20,9 +20,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from contract.agent import Agent, Tool
+from contract.agent import Tool
 from contract.block import Block, BlockContext, BlockResult
 from contract.scoring import Evidence
+from shelfguard.agent import NotingAgent
 from shelfguard.agreements import agreements_in_store
 from shelfguard.csvdata import deductions_from_rows, visits_from_rows
 from shelfguard.matching import names_incomplete
@@ -613,7 +614,7 @@ def _investigate(
             -item.disputable_amount,
         ),
     )[:cap]
-    agent: Agent[_Brief] = Agent(
+    agent: NotingAgent[_Brief] = NotingAgent(
         ctx.model,
         system=(
             "You are a trade-promotion analyst investigating one retailer deduction for a colleague. "

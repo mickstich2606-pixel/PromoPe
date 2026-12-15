@@ -1,9 +1,8 @@
 """A cache of model answers, so the same request is never paid for twice.
 
 A request is the model, the system prompt, the messages and the token limit. When
-all of those are the same as a request already answered, `Model.complete()` takes
-the stored answer: no request is sent, no tokens are used, the call costs $0 and is
-recorded with `cached=True`.
+all of those are the same as a request already answered, the wrapped model takes
+the stored answer: no request is sent, no tokens are used, and the call costs $0.
 
 So a rerun on the same data, rules and code replays every answer for free, and an
 agent replays its whole investigation. Anything that changes what the model would

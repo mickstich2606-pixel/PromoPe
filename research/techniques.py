@@ -533,7 +533,7 @@ def _cascade(data_dir: Path, model: Any) -> dict[str, Any]:
 
 
 def model_trials(data_dir: Path, repeats: int = 2) -> dict[str, Any]:
-    from contract.model import make_model
+    from shelfguard.model_factory import make_model
 
     saved_cache = os.environ.get("MODEL_CACHE")
     out: dict[str, Any] = {"model_split": {}, "durable": {}}
